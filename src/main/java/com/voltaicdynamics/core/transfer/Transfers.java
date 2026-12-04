@@ -137,10 +137,9 @@ public final class Transfers {
                                        boolean allowFill) {
         ItemStack input = items.getStackInSlot(slot);
         if (input.isEmpty()) return 0;
-        // The container works on a scratch slot: the in slot only takes full containers, so it would refuse the
-        // empty bucket a lava bucket turns into.
+        // Only one item is taken from the input slot, so stackable containers are never deleted as a stack.
         ItemStacksResourceHandler scratch = new ItemStacksResourceHandler(1);
-        scratch.set(0, ItemResource.of(input), input.getCount());
+        scratch.set(0, ItemResource.of(input), 1);
         ResourceHandler<FluidResource> container =
                 ItemAccess.forHandlerIndex(scratch, 0).getCapability(Capabilities.Fluid.ITEM);
         if (container == null) return 0;
@@ -152,13 +151,14 @@ public final class Transfers {
             if (moved <= 0) return 0;
             after = getStack(scratch, 0);
             ItemStack output = items.getStackInSlot(outSlot);
+            int outLimit = Math.min(output.getMaxStackSize(), items.getSlotLimit(outSlot));
             if (!after.isEmpty() && !output.isEmpty() && (!ItemStack.isSameItemSameComponents(output, after)
-                    || output.getCount() + after.getCount() > output.getMaxStackSize())) {
+                    || output.getCount() + after.getCount() > outLimit)) {
                 return 0; // aborted: the out slot cannot take it
             }
             tx.commit();
         }
-        items.setStackInSlot(slot, ItemStack.EMPTY);
+        items.extractItem(slot, 1, false);
         if (!after.isEmpty()) {
             ItemStack output = items.getStackInSlot(outSlot);
             items.setStackInSlot(outSlot, output.isEmpty() ? after : output.copyWithCount(output.getCount() + after.getCount()));

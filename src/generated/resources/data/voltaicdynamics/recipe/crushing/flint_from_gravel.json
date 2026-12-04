@@ -1,9 +1,0 @@
-{
-  "type": "voltaicdynamics:crushing",
-  "count": 2,
-  "ingredient": "minecraft:gravel",
-  "result": {
-    "id": "minecraft:flint"
-  },
-  "time": 80
-}

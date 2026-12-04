@@ -47,6 +47,11 @@ public class AlloySmelterBlockEntity extends ProcessingMachineBlockEntity {
         return Math.max(1, (int) Math.round(recipeTime * VoltaicConfig.get(VoltaicConfig.ALLOY_TIME_MULTIPLIER)));
     }
 
+    @Override
+    protected void clearRecipeCache() {
+        cachedRecipe = null;
+    }
+
     private AlloyingInput input() {
         List<ItemStack> stacks = new ArrayList<>(INPUTS);
         for (int slot = 0; slot < INPUTS; slot++) stacks.add(itemHandler.getStackInSlot(slot));
@@ -79,7 +84,7 @@ public class AlloySmelterBlockEntity extends ProcessingMachineBlockEntity {
             available = Math.min(available,
                     itemHandler.getStackInSlot(slots[i]).getCount() / Math.max(1, recipe.ingredients().get(i).count()));
         }
-        return new Craft(recipe.assemble(input), scaledTime(recipe.time()), recipe.experience(), times -> {
+        return new Craft(holder.id().identifier(), recipe.assemble(input), scaledTime(recipe.time()), recipe.experience(), times -> {
             for (int i = 0; i < slots.length; i++) {
                 itemHandler.extractItem(slots[i], recipe.ingredients().get(i).count() * times, false);
             }

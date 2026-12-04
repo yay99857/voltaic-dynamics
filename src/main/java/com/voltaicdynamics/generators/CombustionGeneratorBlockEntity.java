@@ -115,8 +115,10 @@ public class CombustionGeneratorBlockEntity extends VoltaicBlockEntity implement
             level.setBlock(pos, state.setValue(BlockStateProperties.LIT, generating), 3);
         }
 
+        int maxOut = Math.max(MAX_OUTPUT, rate * 4);
+        entity.energyStorage.setMaxExtract(maxOut);
         if (entity.sideConfig.eject(TransferType.ENERGY)) {
-            SideConfigHelper.ejectEnergy(entity, entity.neighbors, entity.energyStorage, MAX_OUTPUT, false);
+            SideConfigHelper.ejectEnergy(entity, entity.neighbors, entity.energyStorage, maxOut, false);
         }
         if (entity.sideConfig.eject(TransferType.ITEM) && Math.floorMod(level.getGameTime() + pos.asLong(), 10) == 0) {
             SideConfigHelper.ejectItems(entity, entity.neighbors, entity.automationHandler, new int[]{0}, 16);

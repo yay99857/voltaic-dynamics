@@ -1,6 +1,5 @@
 package com.voltaicdynamics.machines;
 
-import com.voltaicdynamics.core.ModDataComponents;
 import com.voltaicdynamics.core.blockentity.VoltaicBlockEntity;
 import com.voltaicdynamics.core.energy.VoltaicEnergyStorage;
 import com.voltaicdynamics.core.sideconfig.IoMode;
@@ -17,6 +16,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Containers;
@@ -72,6 +72,10 @@ public abstract class ProcessingMachineBlockEntity extends VoltaicBlockEntity im
     private MachineTier tier = MachineTier.BASIC;
     /** Items the running operation processes at once (1 when idle). */
     private int batch = 1;
+    /** Recipe and batch size of the running operation, so a mid-craft change cannot multiply the output. */
+    @Nullable
+    private Identifier activeRecipeId;
+    private int activeBatch = 0;
 
     // Recipe lookup cache: findCraft runs only when the inputs (item, count, components) or the recipe set change,
     // so idle or steadily working machines skip the recipe search every tick. The inputs are compared against a
@@ -83,13 +87,16 @@ public abstract class ProcessingMachineBlockEntity extends VoltaicBlockEntity im
     private RecipeMap cachedRecipes;
 
     /**
-     * One operation the machine can run with what is in its input slots right now. {@code bonusChance} (0..1) is
-     * the chance of one extra result item per item made; the output slot must have room for it before the operation
-     * starts. {@code available} is how many times the inputs hold the recipe, and {@code consume} takes that many sets.
+     * One operation the machine can run with what is in its input slots right now. {@code id} identifies the
+     * recipe, so a mid-craft input swap can be told apart from the same recipe still running. {@code bonusChance}
+     * (0..1) is the chance of one extra result item per item made; the output slot must have room for it before the
+     * operation starts. {@code available} is how many times the inputs hold the recipe, and {@code consume} takes
+     * that many sets.
      */
-    public record Craft(ItemStack result, int ticks, float experience, IntConsumer consume, float bonusChance, int available) {
-        public Craft(ItemStack result, int ticks, float experience, IntConsumer consume, int available) {
-            this(result, ticks, experience, consume, 0F, available);
+    public record Craft(Identifier id, ItemStack result, int ticks, float experience, IntConsumer consume,
+                        float bonusChance, int available) {
+        public Craft(Identifier id, ItemStack result, int ticks, float experience, IntConsumer consume, int available) {
+            this(id, result, ticks, experience, consume, 0F, available);
         }
 
         /** The most {@code times} operations at once can put in the output slot. */
@@ -188,6 +195,15 @@ public abstract class ProcessingMachineBlockEntity extends VoltaicBlockEntity im
     @Nullable
     protected abstract Craft findCraft(Level level);
 
+    /** Drops a subclass's own recipe cache when the recipe manager is reloaded. */
+    protected void clearRecipeCache() {
+    }
+
+    /** Scales the accepted FE/t with the tier, so high tiers are not starved by the basic input rate. */
+    private void updateMaxReceive() {
+        energyStorage.setMaxReceive(MAX_INPUT * tier.parallel());
+    }
+
     /** Base FE/t, before upgrades (see {@link #currentEnergyPerTick()}). */
     public abstract int energyPerTick();
 
@@ -208,6 +224,7 @@ public abstract class ProcessingMachineBlockEntity extends VoltaicBlockEntity im
     /** Sets the tier (a Tier Installer); everything else stays. */
     public void setTier(MachineTier tier) {
         this.tier = tier;
+        updateMaxReceive();
         saveChanges();
         if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
     }
@@ -270,6 +287,7 @@ public abstract class ProcessingMachineBlockEntity extends VoltaicBlockEntity im
         }
         if (same) return cachedCraft;
 
+        if (cachedRecipes != recipes) clearRecipeCache();
         cachedCraft = findCraft(level);
         cachedRecipes = recipes;
         for (int slot = 0; slot < inputSlots; slot++) {
@@ -282,18 +300,52 @@ public abstract class ProcessingMachineBlockEntity extends VoltaicBlockEntity im
         Craft craft = currentCraft(level);
         if (craft == null || craft.result().isEmpty()) {
             batch = 1;
+            boolean changed = false;
             if (progress != 0) {
                 progress = 0;
-                saveChanges();
+                changed = true;
             }
+            if (activeBatch != 0) {
+                activeBatch = 0;
+                changed = true;
+            }
+            if (activeRecipeId != null) {
+                activeRecipeId = null;
+                changed = true;
+            }
+            if (changed) saveChanges();
             maxProgress = 0;
             return false;
         }
         maxProgress = upgradedTicks(craft.ticks());
         // As many at once as the tier allows, the inputs hold and the output slot has room for.
-        int times = Math.min(tier.parallel(), Math.max(1, craft.available()));
-        while (times > 0 && !canOutput(craft.maxResult(times))) times--;
-        if (times <= 0) return false;
+        int maxTimes = Math.min(tier.parallel(), Math.max(1, craft.available()));
+        while (maxTimes > 0 && !canOutput(craft.maxResult(maxTimes))) maxTimes--;
+        if (maxTimes <= 0) return false;
+
+        // The batch is decided when an operation starts and kept until it ends: items inserted mid-craft wait for
+        // the next operation instead of being consumed by the one that is almost done.
+        if (progress > 0) {
+            if (activeRecipeId != null && !activeRecipeId.equals(craft.id())) {
+                // A different recipe: start over instead of finishing it with the old progress.
+                progress = 0;
+                activeBatch = 0;
+                activeRecipeId = null;
+            } else if (activeBatch <= 0) {
+                activeBatch = Math.min(maxTimes, 1);
+                activeRecipeId = craft.id();
+            } else if (maxTimes < activeBatch) {
+                // The inputs no longer hold the whole batch; restart with what is left.
+                progress = 0;
+                activeBatch = maxTimes;
+                activeRecipeId = craft.id();
+            }
+        }
+        if (progress == 0) {
+            activeBatch = maxTimes;
+            activeRecipeId = craft.id();
+        }
+        int times = activeBatch;
         batch = times;
 
         // Without enough energy the machine pauses and keeps its progress.
@@ -302,6 +354,8 @@ public abstract class ProcessingMachineBlockEntity extends VoltaicBlockEntity im
         progress++;
         if (progress >= maxProgress) {
             progress = 0;
+            activeBatch = 0;
+            activeRecipeId = null;
             craft.consume().accept(times);
             ItemStack made = craft.result().copyWithCount(craft.result().getCount() * times);
             if (craft.bonusChance() > 0) {
@@ -320,11 +374,13 @@ public abstract class ProcessingMachineBlockEntity extends VoltaicBlockEntity im
         return true;
     }
 
-    private boolean canOutput(ItemStack result) {
+    /** True when {@code result} fits in the output slot, respecting both its stack size and the slot limit. */
+    public boolean canOutput(ItemStack result) {
+        int max = Math.min(result.getMaxStackSize(), itemHandler.getSlotLimit(outputSlot()));
         ItemStack output = itemHandler.getStackInSlot(outputSlot());
-        if (output.isEmpty()) return true;
+        if (output.isEmpty()) return result.getCount() <= max;
         if (!ItemStack.isSameItemSameComponents(output, result)) return false;
-        return output.getCount() + result.getCount() <= Math.min(output.getMaxStackSize(), itemHandler.getSlotLimit(outputSlot()));
+        return output.getCount() + result.getCount() <= max;
     }
 
     /** Called when a player takes items out of the output slot. */
@@ -427,6 +483,10 @@ public abstract class ProcessingMachineBlockEntity extends VoltaicBlockEntity im
         output.putFloat("Experience", storedExperience);
         sideConfig.save(output);
         upgradeHandler.serialize(output.child("Upgrades"));
+        if (progress > 0 && activeBatch > 0) {
+            output.putInt("ActiveBatch", activeBatch);
+            if (activeRecipeId != null) output.putString("ActiveRecipe", activeRecipeId.toString());
+        }
         if (tier != MachineTier.BASIC) output.putString("Tier", tier.getSerializedName());
     }
 
@@ -434,13 +494,14 @@ public abstract class ProcessingMachineBlockEntity extends VoltaicBlockEntity im
     @Override
     protected void applyImplicitComponents(DataComponentGetter components) {
         super.applyImplicitComponents(components);
-        tier = components.getOrDefault(ModDataComponents.MACHINE_TIER.get(), MachineTier.BASIC);
+        tier = components.getOrDefault(VoltaicMachines.MACHINE_TIER.get(), MachineTier.BASIC);
+        updateMaxReceive();
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder builder) {
         super.collectImplicitComponents(builder);
-        if (tier != MachineTier.BASIC) builder.set(ModDataComponents.MACHINE_TIER.get(), tier);
+        if (tier != MachineTier.BASIC) builder.set(VoltaicMachines.MACHINE_TIER.get(), tier);
     }
 
     @Override
@@ -472,7 +533,10 @@ public abstract class ProcessingMachineBlockEntity extends VoltaicBlockEntity im
         storedExperience = input.getFloatOr("Experience", 0F);
         sideConfig.load(input);
         input.child("Upgrades").ifPresent(upgradeHandler::deserialize);
+        activeBatch = input.getIntOr("ActiveBatch", 0);
+        activeRecipeId = input.getString("ActiveRecipe").map(Identifier::tryParse).orElse(null);
         tier = input.getString("Tier").map(MachineTier::byName).orElse(MachineTier.BASIC);
+        updateMaxReceive();
         sided.invalidate();
     }
 }

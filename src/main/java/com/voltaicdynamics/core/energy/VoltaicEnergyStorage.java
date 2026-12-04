@@ -66,6 +66,14 @@ public class VoltaicEnergyStorage extends SimpleEnergyHandler {
         return true;
     }
 
+    public void setMaxReceive(int maxReceive) {
+        this.maxInsert = Math.max(0, maxReceive);
+    }
+
+    public void setMaxExtract(int maxExtract) {
+        this.maxExtract = Math.max(0, maxExtract);
+    }
+
     public int getSpace() {
         return capacity - energy;
     }

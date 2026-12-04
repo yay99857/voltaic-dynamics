@@ -6,7 +6,6 @@ import static com.voltaicdynamics.gametest.GameTestSupport.fluids;
 import static com.voltaicdynamics.gametest.GameTestSupport.items;
 import com.voltaicdynamics.VoltaicConfig;
 import com.voltaicdynamics.VoltaicDynamics;
-import com.voltaicdynamics.core.ModDataComponents;
 import com.voltaicdynamics.logistics.FluidTankBlockEntity;
 import com.voltaicdynamics.logistics.FluidTankTier;
 import com.voltaicdynamics.logistics.VoltaicLogistics;
@@ -34,6 +33,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 
 import java.util.List;
 
+import static com.voltaicdynamics.gametest.GameTestSupport.power;
 
 /** Higher tiers: Elite/Ultimate/Creative Accumulators, tank tiers and the Creative tank, machine tiers and installers. */
 public class TierGameTests {
@@ -168,7 +168,7 @@ public class TierGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos abs = helper.absolutePos(pos);
         List<ItemStack> drops = Block.getDrops(level.getBlockState(abs), level, abs, machine, player, new ItemStack(Items.IRON_PICKAXE));
-        helper.assertTrue(drops.size() == 1 && drops.getFirst().get(ModDataComponents.MACHINE_TIER.get()) == MachineTier.ELITE,
+        helper.assertTrue(drops.size() == 1 && drops.getFirst().get(VoltaicMachines.MACHINE_TIER.get()) == MachineTier.ELITE,
                 "the dropped machine keeps its tier: " + drops);
         helper.succeed();
     }
@@ -179,5 +179,34 @@ public class TierGameTests {
         UseOnContext context = new UseOnContext(player, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(abs), Direction.UP, abs, false));
         return stack.getItem().onItemUseFirst(stack, context);
+    }
+
+    /** Items inserted mid-craft wait for the next operation instead of joining the one that is almost done. */
+    @VoltaicTest(timeoutTicks = 500)
+    public static void ultimateMachineLocksBatchMidCraft(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(2, 1, 2);
+        helper.setBlock(pos, VoltaicMachines.ELECTRIC_FURNACE.get());
+        ElectricFurnaceBlockEntity furnace = helper.getBlockEntity(pos, ElectricFurnaceBlockEntity.class);
+        furnace.setTier(MachineTier.ULTIMATE);
+        var items = items(furnace.getItemHandler(null));
+        items.insertItem(ElectricFurnaceBlockEntity.SLOT_INPUT, new ItemStack(Items.RAW_IRON), false);
+        power(furnace, 20_000);
+        int ticks = furnace.getMaxProgress();
+
+        helper.runAfterDelay(15, () -> {
+            helper.assertTrue(furnace.getProgress() > 10, "furnace did not start: " + furnace.getProgress());
+            helper.assertTrue(items.insertItem(ElectricFurnaceBlockEntity.SLOT_INPUT,
+                    new ItemStack(Items.RAW_IRON, 7), false).isEmpty(), "the extra raw iron was not accepted");
+        });
+
+        helper.runAfterDelay(ticks + 10, () -> {
+            helper.assertValueEqual(output(furnace), 1, "the first operation only smelted the item it started with");
+            helper.assertValueEqual(items.getStackInSlot(ElectricFurnaceBlockEntity.SLOT_INPUT).getCount(), 7,
+                    "the extra items must wait in the input slot");
+            helper.succeedWhen(() -> {
+                helper.assertValueEqual(output(furnace), 8, "the second operation did not smelt the rest");
+                helper.assertTrue(items.getStackInSlot(ElectricFurnaceBlockEntity.SLOT_INPUT).isEmpty(), "raw iron left");
+            });
+        });
     }
 }

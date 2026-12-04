@@ -62,6 +62,11 @@ public class FluidGeneratorBlockEntity extends VoltaicBlockEntity implements Men
         public boolean isItemValid(int slot, ItemStack stack) {
             return slot == SLOT_IN && !stack.isEmpty() && FluidFuel.of(FluidUtil.getFirstStackContained(stack)) != null;
         }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return slot == SLOT_IN ? 1 : 64;
+        }
     };
     /** Pipes: containers into the in slot, empties out of the out slot. */
     private final ResourceHandler<ItemResource> automationHandler = new DelegatingResourceHandler<>(itemHandler) {
@@ -108,8 +113,10 @@ public class FluidGeneratorBlockEntity extends VoltaicBlockEntity implements Men
         if (state.hasProperty(BlockStateProperties.LIT) && state.getValue(BlockStateProperties.LIT) != lit) {
             level.setBlock(pos, state.setValue(BlockStateProperties.LIT, lit), 3);
         }
+        int maxOut = Math.max(MAX_OUTPUT, entity.lastRate * 4);
+        entity.energyStorage.setMaxExtract(maxOut);
         if (entity.sideConfig.eject(TransferType.ENERGY)) {
-            SideConfigHelper.ejectEnergy(entity, entity.neighbors, entity.energyStorage, MAX_OUTPUT, false);
+            SideConfigHelper.ejectEnergy(entity, entity.neighbors, entity.energyStorage, maxOut, false);
         }
         if (entity.sideConfig.eject(TransferType.ITEM) && Math.floorMod(level.getGameTime() + pos.asLong(), 10) == 0) {
             SideConfigHelper.ejectItems(entity, entity.neighbors, entity.automationHandler, new int[]{SLOT_OUT}, 16);
@@ -228,6 +235,7 @@ public class FluidGeneratorBlockEntity extends VoltaicBlockEntity implements Men
         energyStorage.serialize(output);
         tank.save(output, "Tank");
         output.putInt("Credit", credit);
+        output.putInt("LastRate", lastRate);
         sideConfig.save(output);
     }
 
@@ -238,6 +246,8 @@ public class FluidGeneratorBlockEntity extends VoltaicBlockEntity implements Men
         energyStorage.deserialize(input);
         tank.load(input, "Tank");
         credit = input.getIntOr("Credit", 0);
+        int savedRate = input.getIntOr("LastRate", 0);
+        if (savedRate > 0) lastRate = savedRate;
         sideConfig.load(input);
         sided.invalidate();
     }

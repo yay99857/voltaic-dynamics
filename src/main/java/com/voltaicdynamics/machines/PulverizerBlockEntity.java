@@ -45,6 +45,11 @@ public class PulverizerBlockEntity extends ProcessingMachineBlockEntity {
     }
 
     @Override
+    protected void clearRecipeCache() {
+        cachedRecipe = null;
+    }
+
+    @Override
     protected boolean isValidInput(ItemStack stack) {
         // The input set reaches the client too, unlike the recipes.
         return level != null && !stack.isEmpty()
@@ -65,7 +70,7 @@ public class PulverizerBlockEntity extends ProcessingMachineBlockEntity {
         }
         CrushingRecipe recipe = holder.value();
         int count = recipe.ingredient().count();
-        return new Craft(recipe.assemble(input), scaledTime(recipe.time()), recipe.experience(),
+        return new Craft(holder.id().identifier(), recipe.assemble(input), scaledTime(recipe.time()), recipe.experience(),
                 times -> itemHandler.extractItem(SLOT_INPUT, count * times, false), recipe.bonusChance(),
                 stack.getCount() / Math.max(1, count));
     }

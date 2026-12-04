@@ -21,10 +21,10 @@ Server owners can tune every rate and capacity in `config/voltaicdynamics-synced
 
 ### 1. 🌡️ Thermoelectric Generator
 * **Passive generation** from the Seebeck effect: it needs a hot side and a cold side.
-* **Heat:** Lava `+20`, Fire / Campfire `+15`, Magma Block `+12`.
+* **Heat:** Lava `+20`, Flowing Lava `+10`, Fire / lit Campfire `+15`, Magma Block `+12`.
 * **Cold:** Blue Ice `+25`, Packed Ice `+16`, Powder Snow `+14`, Ice `+10`, Snow Block `+8`, Snow `+6`, Water `+5`, snowy biome `+8`.
 * **Output:** `(heat × cold) / 15` FE/t, capped at **100 FE/t** (configurable).
-* **Wear:** about once an hour per block, a source degrades: lava cools to obsidian, magma turns to netherrack, ice steps down and melts, snow disappears. Set `wearChance = 0` for the old infinite behaviour.
+* **Wear:** about once an hour per block, a source degrades: lava cools to obsidian, magma turns to netherrack, lit campfires and fire are put out, ice steps down and melts, snow disappears. Set `wearChance = 0` for the old infinite behaviour.
 * 50,000 FE buffer, pushes to neighbours. Right-click shows the current rate and buffer.
 
 ### 2. 🔥 Combustion Generator
@@ -105,7 +105,7 @@ Server owners can tune every rate and capacity in `config/voltaicdynamics-synced
   | Raw Iron / Copper / Gold (`c:raw_materials/*`) | 1 dust, **50%** chance of a second | 5 s |
   | Iron / Copper / Gold Ingot | 1 dust | 4 s |
   | Voltaic Ingot | Voltaic Dust | 4 s |
-  | Cobblestone → Gravel, Gravel → Sand, 2 Gravel → Flint | | 3-4 s |
+  | Cobblestone → Gravel, Gravel → Sand | | 3-4 s |
 * Adds **Iron, Copper and Gold Dust** (`c:dusts/iron`, `c:dusts/copper`, `c:dusts/gold`, so packs can unify them with other
   mods' dusts); they smelt or blast back into ingots.
 * Crafted from iron, flint, copper, a piston and redstone: **no Voltaic Ingot**, since its dusts are the good way to make them.
@@ -209,13 +209,22 @@ tools/prepare-pack-server.sh && ./gradlew runPackServer  # dedicated server with
 
   `client/ClientModEvents`, `compat`, `datagen` and `gametest` still cover every module.
 * **Data is generated:** tags, loot tables and recipes come from `src/main/java/com/voltaicdynamics/datagen`. Edit the providers and run `runData`; don't hand-edit `src/generated`.
-* **Game tests** live in `gametest/`, one class per module (48 tests): `CoreGameTests` (mining tags, deferred saves, menu sync, side configuration and auto-eject), `PowerGameTests` (cells keeping energy, no battery ping-pong, cable delivery), `GeneratorGameTests` (lava bucket, fuel extraction, burn time, Thermoelectric and Fluid Generators), `GadgetGameTests` (Voltaic Wrench: turning, picking up, cable arms), `MachineGameTests` (Electric Furnace, recipe cache, recipe set, Galvanic Alloy only from the Alloy Smelter, Alloy Smelter, Pulverizer, dust smelting, upgrades) `LogisticsGameTests` (item and fluid cables, Fluid Tank), `TierGameTests` (Elite, Ultimate and Creative blocks, tank tiers, machine tiers and installers) and `CompatGameTests` (other mods' blocks: Accumulator and Combustion Generator on Mekanism's Universal Cable, Fluid Cable pulling from and Fluid Tank ejecting into a Mekanism Fluid Tank, vanilla hoppers feeding and emptying the Electric Furnace). Shared helpers are in `GameTestSupport`.
+* **Game tests** live in `gametest/`, one class per module (56 tests): `CoreGameTests` (mining tags, deferred saves, menu sync, side configuration and auto-eject), `PowerGameTests` (cells keeping energy, no battery ping-pong, cable delivery), `GeneratorGameTests` (lava bucket, fuel extraction, burn time, Thermoelectric and Fluid Generators), `GadgetGameTests` (Voltaic Wrench: turning, picking up, cable arms), `MachineGameTests` (Electric Furnace, recipe cache, recipe set, Galvanic Alloy only from the Alloy Smelter, Alloy Smelter, Pulverizer, dust smelting, upgrades) `LogisticsGameTests` (item and fluid cables, Fluid Tank), `TierGameTests` (Elite, Ultimate and Creative blocks, tank tiers, machine tiers and installers) and `CompatGameTests` (other mods' blocks: Accumulator and Combustion Generator on Mekanism's Universal Cable, Fluid Cable pulling from and Fluid Tank ejecting into a Mekanism Fluid Tank, vanilla hoppers feeding and emptying the Electric Furnace). Shared helpers are in `GameTestSupport`.
 * **Art sources** for the machine fronts, GUIs, tank and cable textures are in `art-src/textures/*.pontilha` (Pontilha).
 * Versions live in `gradle.properties`; `neoforge.mods.toml` is filled from it at build time.
 
 ---
 
 ## 📜 Changelog
+
+### 2.0.1 (Minecraft 26.3)
+- Fixed: Pulverizer gravel recipe conflict (`flint_from_gravel` shadowed `sand_from_gravel`); gravel now reliably crushes into sand.
+- Fixed: processing machines now lock their batch size per operation, reset progress on recipe swap, prevent overstacking unstackable outputs, scale energy input with tier, and clear cached recipes on `/reload`.
+- Fixed: Fluid Generator no longer deletes stacked containers in its input slot, persists its last fuel rate across restarts, and scales output rate with high-rate fuels (same for Combustion Generator).
+- Fixed: Voltaic Cables no longer skip a valid input face when another face on the same machine is disabled, and update their visual arms on neighbor changes.
+- Fixed: Voltaic Wrench, Tier Installers and Logistics Cables now respect chunk protection (`mayInteract`/`mayBuild` and `BlockEvent.BreakEvent`).
+- Fixed: Thermoelectric Generator ignores unlit campfires, extinguishes lit campfires and fire over time, and gives flowing lava half the heat of source lava.
+- Internal: moved `MACHINE_TIER` data component into `VoltaicMachines` so `core` has zero cross-module dependencies; 8 new game tests.
 
 ### 2.0.0 (Minecraft 26.3)
 - Ported to Minecraft 26.3 and NeoForge 26.3 (Java 25). Same blocks, items, recipes and balance as 1.7.1.

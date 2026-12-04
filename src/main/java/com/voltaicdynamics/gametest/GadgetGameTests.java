@@ -14,6 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
@@ -23,6 +24,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 
 import static com.voltaicdynamics.gametest.GameTestSupport.storageOf;
 
@@ -102,5 +106,48 @@ public class GadgetGameTests {
         helper.assertValueEqual(LogisticsCableBlock.connection(helper.getBlockState(cable), Direction.WEST),
                 ConnectionType.PULL, "arm after one wrench click");
         helper.succeed();
+    }
+
+    /** Adventure mode cannot use the wrench, and a cancelled BreakEvent stops the dismantle as well. */
+    @VoltaicTest
+    public static void wrenchRespectsAdventureModeAndBreakEvent(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(2, 1, 2);
+        helper.setBlock(pos, VoltaicMachines.ELECTRIC_FURNACE.get());
+        BlockHitResult at = hit(helper, pos, new Vec3(0.5, 1, 0.5), Direction.UP);
+
+        Player adventure = helper.makeMockPlayer(GameType.ADVENTURE);
+        adventure.getAbilities().mayBuild = false;
+        adventure.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(VoltaicGadgets.VOLTAIC_WRENCH.get()));
+        ItemStack adventureWrench = adventure.getMainHandItem();
+        // Call the wrench itself: ItemStack#onItemUseFirst returns PASS for Adventure players before reaching the item.
+        helper.assertValueEqual(adventureWrench.getItem().onItemUseFirst(adventureWrench,
+                        new UseOnContext(adventure, InteractionHand.MAIN_HAND, at)),
+                InteractionResult.FAIL, "adventure rotation");
+        adventure.setShiftKeyDown(true);
+        helper.assertValueEqual(adventureWrench.getItem().onItemUseFirst(adventureWrench,
+                        new UseOnContext(adventure, InteractionHand.MAIN_HAND, at)),
+                InteractionResult.FAIL, "adventure dismantle");
+        helper.assertBlockPresent(VoltaicMachines.ELECTRIC_FURNACE.get(), pos);
+
+        Player survival = playerWithWrench(helper, true);
+        ItemStack survivalWrench = survival.getMainHandItem();
+        Object canceller = new BreakCanceller();
+        NeoForge.EVENT_BUS.register(canceller);
+        try {
+            helper.assertValueEqual(survivalWrench.onItemUseFirst(new UseOnContext(survival, InteractionHand.MAIN_HAND, at)),
+                    InteractionResult.FAIL, "dismantle with a cancelled BreakEvent");
+            helper.assertBlockPresent(VoltaicMachines.ELECTRIC_FURNACE.get(), pos);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(canceller);
+        }
+        helper.succeed();
+    }
+
+    /** Cancels every block break while it is registered. */
+    public static final class BreakCanceller {
+        @SubscribeEvent
+        public void onBreak(BreakBlockEvent event) {
+            event.setCanceled(true);
+        }
     }
 }
