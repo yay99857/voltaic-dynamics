@@ -56,6 +56,8 @@ awaiting moderation). Manage it at https://authors.curseforge.com/#/projects/180
 First file: "Voltaic Dynamics 1.5.0", fileID **9642198** (Release; 1.21.1, NeoForge, Java 21, client + server).
 1.6.0: fileID **9658155** (sent 2026-11-17).
 1.7.0: fileID **9731481** (sent 2026-11-21; Modrinth version Y6NkQbZO).
+1.7.2: fileID **9855185** (sent 2026-11-27).
+1.7.3: fileID **10024605** (sent 2026-12-03).
 
 1. `./gradlew build` and `./gradlew runGameTestServer` (all tests pass).
 2. `tools/prepare-pack-server.sh && ./gradlew runPackServer`: the server reaches "Done" with the whole Bubie Pack.
