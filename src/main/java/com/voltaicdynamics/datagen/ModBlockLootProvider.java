@@ -29,10 +29,10 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
     protected void generate() {
         dropSelf(VoltaicGenerators.THERMOELECTRIC_GENERATOR.get());
         dropSelf(VoltaicGenerators.COMBUSTION_GENERATOR.get());
-        add(VoltaicMachines.ELECTRIC_FURNACE.get(), block -> keeping(block, ModDataComponents.MACHINE_TIER.get()));
+        add(VoltaicMachines.ELECTRIC_FURNACE.get(), block -> keeping(block, VoltaicMachines.MACHINE_TIER.get()));
         dropSelf(VoltaicPower.VOLTAIC_CABLE.get());
-        add(VoltaicMachines.ALLOY_SMELTER.get(), block -> keeping(block, ModDataComponents.MACHINE_TIER.get()));
-        add(VoltaicMachines.PULVERIZER.get(), block -> keeping(block, ModDataComponents.MACHINE_TIER.get()));
+        add(VoltaicMachines.ALLOY_SMELTER.get(), block -> keeping(block, VoltaicMachines.MACHINE_TIER.get()));
+        add(VoltaicMachines.PULVERIZER.get(), block -> keeping(block, VoltaicMachines.MACHINE_TIER.get()));
         dropSelf(VoltaicGenerators.FLUID_GENERATOR.get());
         dropSelf(VoltaicLogistics.ITEM_CABLE.get());
         dropSelf(VoltaicLogistics.FLUID_CABLE.get());

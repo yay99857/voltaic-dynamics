@@ -215,6 +215,7 @@ public abstract class LogisticsCableBlock extends BaseEntityBlock implements Wre
 
     private void configure(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.isClientSide) return;
+        if (!level.mayInteract(player, pos) || !player.mayBuild()) return;
         Direction dir = hitSide(pos, hit);
         ConnectionType current = connection(state, dir);
         BlockPos neighborPos = pos.relative(dir);

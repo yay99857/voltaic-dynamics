@@ -2,6 +2,9 @@ package com.voltaicdynamics.gametest;
 
 import com.voltaicdynamics.VoltaicDynamics;
 import com.voltaicdynamics.core.ModDataComponents;
+import com.voltaicdynamics.core.sideconfig.IoMode;
+import com.voltaicdynamics.core.sideconfig.RelativeSide;
+import com.voltaicdynamics.core.sideconfig.TransferType;
 import com.voltaicdynamics.generators.CombustionGeneratorBlockEntity;
 import com.voltaicdynamics.generators.VoltaicGenerators;
 import com.voltaicdynamics.machines.ElectricFurnaceBlockEntity;
@@ -9,6 +12,7 @@ import com.voltaicdynamics.machines.VoltaicMachines;
 import com.voltaicdynamics.power.AccumulatorBlockEntity;
 import com.voltaicdynamics.power.VoltaicPower;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.EntityType;
@@ -140,5 +144,33 @@ public class PowerGameTests {
             helper.assertTrue(!helper.getBlockState(cable).getValue(com.voltaicdynamics.power.VoltaicCableBlock.POWERED),
                     "the cable is dark once nothing flows");
         }));
+    }
+
+    /**
+     * A machine touching two cables of the same network still gets energy when one of those faces is switched off:
+     * the disabled face must not hide the working one.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200)
+    public static void cableFeedsMachineWhenAnotherTouchedFaceIsDisabled(GameTestHelper helper) {
+        ElectricFurnaceBlockEntity westDisabled = cableRing(helper, new BlockPos(3, 1, 2), Direction.WEST);
+        ElectricFurnaceBlockEntity eastDisabled = cableRing(helper, new BlockPos(3, 1, 6), Direction.EAST);
+        helper.succeedWhen(() -> {
+            helper.assertTrue(westDisabled.getEnergyStored() > 0, "furnace with its WEST face off got no energy");
+            helper.assertTrue(eastDisabled.getEnergyStored() > 0, "furnace with its EAST face off got no energy");
+        });
+    }
+
+    /** Places a furnace touching cables on WEST and EAST, joined into one network with a Creative Accumulator. */
+    private static ElectricFurnaceBlockEntity cableRing(GameTestHelper helper, BlockPos furnacePos, Direction disabledFace) {
+        BlockPos join = furnacePos.south();
+        for (BlockPos cable : List.of(furnacePos.west(), furnacePos.east(), join, join.west(), join.east())) {
+            helper.setBlock(cable, VoltaicPower.VOLTAIC_CABLE.get());
+        }
+        helper.setBlock(join.south(), VoltaicPower.CREATIVE_ACCUMULATOR.get());
+        helper.setBlock(furnacePos, VoltaicMachines.ELECTRIC_FURNACE.get());
+        ElectricFurnaceBlockEntity furnace = helper.getBlockEntity(furnacePos);
+        furnace.getSideConfig().set(TransferType.ENERGY, RelativeSide.of(furnace.getFacing(), disabledFace), IoMode.NONE);
+        furnace.onSideConfigChanged();
+        return furnace;
     }
 }

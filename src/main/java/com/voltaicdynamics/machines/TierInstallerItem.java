@@ -38,6 +38,9 @@ public class TierInstallerItem extends Item {
             return InteractionResult.PASS;
         }
         Player player = context.getPlayer();
+        if (player != null && (!level.mayInteract(player, context.getClickedPos()) || !player.mayBuild())) {
+            return InteractionResult.FAIL;
+        }
         MachineTier current = machine.getTier();
         if (current.next() != tier) {
             if (player != null && !level.isClientSide) {

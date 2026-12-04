@@ -6,6 +6,7 @@ import com.voltaicdynamics.generators.ThermoelectricGeneratorBlockEntity;
 import com.voltaicdynamics.generators.VoltaicGenerators;
 import com.voltaicdynamics.generators.FluidGeneratorBlockEntity;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -16,6 +17,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -114,5 +117,46 @@ public class GeneratorGameTests {
         CombustionGeneratorBlockEntity generator = helper.getBlockEntity(pos);
         generator.getMenuItemHandler().insertItem(0, new ItemStack(Items.COAL), false);
         helper.succeedWhen(() -> helper.assertValueEqual(generator.getMaxBurnTime(), 800, "coal burn time"));
+    }
+
+    /** The fuel slot takes one container at a time, and the last rate survives a save and load. */
+    @GameTest(template = EMPTY)
+    public static void fluidGeneratorInSlotLimitAndSavesLastRate(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(2, 1, 2);
+        helper.setBlock(pos, VoltaicGenerators.FLUID_GENERATOR.get());
+        FluidGeneratorBlockEntity generator = helper.getBlockEntity(pos);
+        helper.assertValueEqual(generator.getMenuItemHandler().getSlotLimit(FluidGeneratorBlockEntity.SLOT_IN), 1,
+                "fuel container slot limit");
+
+        CompoundTag tag = new CompoundTag();
+        tag.putInt("LastRate", 123);
+        generator.loadWithComponents(tag, helper.getLevel().registryAccess());
+        CompoundTag saved = generator.saveWithoutMetadata(helper.getLevel().registryAccess());
+        helper.assertValueEqual(saved.getInt("LastRate"), 123, "LastRate after a save/load round trip");
+        helper.succeed();
+    }
+
+    /** Unlit campfires are cold; flowing lava is worth less than source lava. */
+    @GameTest(template = EMPTY)
+    public static void thermoelectricIgnoresUnlitCampfireAndValuesSourceLavaOverFlowing(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(3, 2, 3);
+        helper.setBlock(pos, VoltaicGenerators.THERMOELECTRIC_GENERATOR.get());
+        BlockPos abs = helper.absolutePos(pos);
+        ThermoelectricGeneratorBlockEntity generator = helper.getBlockEntity(pos);
+        helper.setBlock(pos.east(), Blocks.BLUE_ICE);
+
+        helper.setBlock(pos.west(), Blocks.CAMPFIRE.defaultBlockState().setValue(BlockStateProperties.LIT, false));
+        helper.assertValueEqual(generator.calculateGenerationRate(helper.getLevel(), abs, false), 0, "unlit campfire heat");
+
+        helper.setBlock(pos.west(), Blocks.CAMPFIRE.defaultBlockState().setValue(BlockStateProperties.LIT, true));
+        helper.assertTrue(generator.calculateGenerationRate(helper.getLevel(), abs, false) > 0, "lit campfire gives no heat");
+
+        helper.setBlock(pos.west(), Blocks.LAVA.defaultBlockState());
+        int source = generator.calculateGenerationRate(helper.getLevel(), abs, false);
+        helper.setBlock(pos.west(), Blocks.LAVA.defaultBlockState().setValue(LiquidBlock.LEVEL, 1));
+        int flowing = generator.calculateGenerationRate(helper.getLevel(), abs, false);
+        helper.assertTrue(source > flowing, "source lava (" + source + ") must beat flowing lava (" + flowing + ")");
+        helper.assertTrue(flowing > 0, "flowing lava gives no heat at all");
+        helper.succeed();
     }
 }

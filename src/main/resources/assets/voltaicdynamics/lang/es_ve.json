@@ -119,7 +119,7 @@
   "jei.voltaicdynamics.crushing": "Trituración",
   "jei.voltaicdynamics.crushing.bonus": "+1 al %s%%",
   "emi.category.voltaicdynamics.crushing": "Trituración",
-  "info.voltaicdynamics.pulverizer": "Tritura con FE: un bloque de mineral da 2 polvos, un metal en bruto 1 polvo con 50% de probabilidad de un segundo, un lingote 1 polvo. Funde los polvos en lingotes, o mezcla polvo de hierro y de cobre con redstone para obtener polvo voltaico. También convierte roca en grava y grava en arena o pedernal. Los modpacks pueden añadir recetas del tipo voltaicdynamics:crushing.",
+  "info.voltaicdynamics.pulverizer": "Tritura con FE: un bloque de mineral da 2 polvos, un metal en bruto 1 polvo con 50% de probabilidad de un segundo, un lingote 1 polvo. Funde los polvos en lingotes, o mezcla polvo de hierro y de cobre con redstone para obtener polvo voltaico. También convierte roca en grava y grava en arena. Los modpacks pueden añadir recetas del tipo voltaicdynamics:crushing.",
   "item.voltaicdynamics.speed_upgrade": "Mejora de velocidad",
   "item.voltaicdynamics.efficiency_upgrade": "Mejora de eficiencia",
   "tooltip.voltaicdynamics.speed_upgrade": "+50% de velocidad cada una; el FE/t sube con ella, el FE por operación es el mismo.",

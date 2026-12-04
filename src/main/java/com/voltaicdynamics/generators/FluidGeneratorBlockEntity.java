@@ -3,6 +3,7 @@ package com.voltaicdynamics.generators;
 import com.voltaicdynamics.VoltaicConfig;
 import com.voltaicdynamics.core.blockentity.VoltaicBlockEntity;
 import com.voltaicdynamics.core.energy.VoltaicEnergyStorage;
+import com.voltaicdynamics.core.fluid.FluidContainerHelper;
 import com.voltaicdynamics.core.sideconfig.IoMode;
 import com.voltaicdynamics.core.sideconfig.SideConfig;
 import com.voltaicdynamics.core.sideconfig.SideConfigHelper;
@@ -25,7 +26,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.fluids.FluidActionResult;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -56,6 +56,11 @@ public class FluidGeneratorBlockEntity extends VoltaicBlockEntity implements Men
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
             return slot == SLOT_IN && FluidUtil.getFluidContained(stack).map(f -> FluidFuel.of(f) != null).orElse(false);
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return slot == SLOT_IN ? 1 : 64;
         }
     };
     /** Pipes: containers into the in slot, empties out of the out slot. */
@@ -117,8 +122,10 @@ public class FluidGeneratorBlockEntity extends VoltaicBlockEntity implements Men
         if (state.hasProperty(BlockStateProperties.LIT) && state.getValue(BlockStateProperties.LIT) != lit) {
             level.setBlock(pos, state.setValue(BlockStateProperties.LIT, lit), 3);
         }
+        int maxOut = Math.max(MAX_OUTPUT, entity.lastRate * 4);
+        entity.energyStorage.setMaxExtract(maxOut);
         if (entity.sideConfig.eject(TransferType.ENERGY)) {
-            SideConfigHelper.ejectEnergy(entity, entity.neighbors, entity.energyStorage, MAX_OUTPUT, false);
+            SideConfigHelper.ejectEnergy(entity, entity.neighbors, entity.energyStorage, maxOut, false);
         }
         if (entity.sideConfig.eject(TransferType.ITEM) && Math.floorMod(level.getGameTime() + pos.asLong(), 10) == 0) {
             SideConfigHelper.ejectItems(entity, entity.neighbors, entity.automationHandler, new int[]{SLOT_OUT}, 16);
@@ -145,28 +152,7 @@ public class FluidGeneratorBlockEntity extends VoltaicBlockEntity implements Men
 
     /** A fuel container in the in slot is emptied into the tank; the empty one goes to the out slot. */
     private void processContainers() {
-        ItemStack input = itemHandler.getStackInSlot(SLOT_IN);
-        if (input.isEmpty()) return;
-        ItemStack output = itemHandler.getStackInSlot(SLOT_OUT);
-        FluidActionResult result = FluidUtil.tryEmptyContainer(input, tank, Integer.MAX_VALUE, null, false);
-        if (!result.isSuccess()) return;
-        ItemStack after = result.getResult();
-        if (!after.isEmpty() && !output.isEmpty()
-                && (!ItemStack.isSameItemSameComponents(output, after) || output.getCount() + after.getCount() > output.getMaxStackSize())) {
-            return;
-        }
-        FluidActionResult real = FluidUtil.tryEmptyContainer(input, tank, Integer.MAX_VALUE, null, true);
-        if (!real.isSuccess()) return;
-        itemHandler.setStackInSlot(SLOT_IN, ItemStack.EMPTY);
-        ItemStack produced = real.getResult();
-        if (!produced.isEmpty()) {
-            if (output.isEmpty()) {
-                itemHandler.setStackInSlot(SLOT_OUT, produced.copy());
-            } else {
-                output.grow(produced.getCount());
-                itemHandler.setStackInSlot(SLOT_OUT, output);
-            }
-        }
+        FluidContainerHelper.processContainerSlot(itemHandler, SLOT_IN, SLOT_OUT, tank, false);
     }
 
     public void drops() {
@@ -252,6 +238,7 @@ public class FluidGeneratorBlockEntity extends VoltaicBlockEntity implements Men
         tag.put("Energy", energyStorage.serializeNBT(registries));
         tag.put("Tank", tank.writeToNBT(registries, new CompoundTag()));
         tag.putInt("Credit", credit);
+        tag.putInt("LastRate", lastRate);
         tag.put("SideConfig", sideConfig.save());
     }
 
@@ -262,6 +249,7 @@ public class FluidGeneratorBlockEntity extends VoltaicBlockEntity implements Men
         if (tag.contains("Energy")) energyStorage.deserializeNBT(registries, tag.getCompound("Energy"));
         if (tag.contains("Tank")) tank.readFromNBT(registries, tag.getCompound("Tank"));
         credit = tag.getInt("Credit");
+        if (tag.contains("LastRate")) lastRate = Math.max(1, tag.getInt("LastRate"));
         if (tag.contains("SideConfig")) sideConfig.load(tag.getCompound("SideConfig"));
         sided.invalidate();
     }

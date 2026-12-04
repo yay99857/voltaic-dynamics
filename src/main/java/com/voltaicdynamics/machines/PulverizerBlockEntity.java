@@ -44,6 +44,11 @@ public class PulverizerBlockEntity extends ProcessingMachineBlockEntity {
     }
 
     @Override
+    protected void clearRecipeCache() {
+        cachedRecipe = null;
+    }
+
+    @Override
     protected boolean isValidInput(ItemStack stack) {
         if (level == null || stack.isEmpty()) return false;
         for (RecipeHolder<CrushingRecipe> holder : level.getRecipeManager().getAllRecipesFor(ModRecipes.CRUSHING.get())) {
@@ -66,9 +71,9 @@ public class PulverizerBlockEntity extends ProcessingMachineBlockEntity {
         }
         CrushingRecipe recipe = holder.value();
         int count = recipe.ingredient().count();
-        return new Craft(recipe.assemble(input, level.registryAccess()), scaledTime(recipe.time()), recipe.experience(),
-                times -> itemHandler.extractItem(SLOT_INPUT, count * times, false), recipe.bonusChance(),
-                stack.getCount() / Math.max(1, count));
+        return new Craft(holder.id(), recipe.assemble(input, level.registryAccess()), scaledTime(recipe.time()),
+                recipe.experience(), times -> itemHandler.extractItem(SLOT_INPUT, count * times, false),
+                recipe.bonusChance(), stack.getCount() / Math.max(1, count));
     }
 
     @Override

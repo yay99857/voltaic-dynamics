@@ -3,6 +3,7 @@ package com.voltaicdynamics.logistics;
 import com.voltaicdynamics.core.blockentity.VoltaicBlockEntity;
 import com.voltaicdynamics.VoltaicConfig;
 import com.voltaicdynamics.core.ModDataComponents;
+import com.voltaicdynamics.core.fluid.FluidContainerHelper;
 import com.voltaicdynamics.core.sideconfig.IoMode;
 import com.voltaicdynamics.core.sideconfig.SideConfig;
 import com.voltaicdynamics.core.sideconfig.SideConfigHelper;
@@ -30,9 +31,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.fluids.FluidActionResult;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
@@ -155,31 +154,7 @@ public class FluidTankBlockEntity extends VoltaicBlockEntity implements MenuProv
 
     /** Container in the in slot: empty it into the tank, or fill it from the tank when it is empty. */
     private void processContainers() {
-        ItemStack input = itemHandler.getStackInSlot(SLOT_IN);
-        if (input.isEmpty()) return;
-        ItemStack output = itemHandler.getStackInSlot(SLOT_OUT);
-        FluidActionResult result = FluidUtil.tryEmptyContainer(input, tank, Integer.MAX_VALUE, null, false);
-        if (!result.isSuccess()) result = FluidUtil.tryFillContainer(input, tank, Integer.MAX_VALUE, null, false);
-        if (!result.isSuccess()) return;
-        ItemStack after = result.getResult();
-        if (!after.isEmpty() && !output.isEmpty()
-                && (!ItemStack.isSameItemSameComponents(output, after) || output.getCount() + after.getCount() > output.getMaxStackSize())) {
-            return;
-        }
-        // Run it for real now that the output slot can take the result.
-        FluidActionResult real = FluidUtil.tryEmptyContainer(input, tank, Integer.MAX_VALUE, null, true);
-        if (!real.isSuccess()) real = FluidUtil.tryFillContainer(input, tank, Integer.MAX_VALUE, null, true);
-        if (!real.isSuccess()) return;
-        itemHandler.setStackInSlot(SLOT_IN, ItemStack.EMPTY);
-        ItemStack produced = real.getResult();
-        if (!produced.isEmpty()) {
-            if (output.isEmpty()) {
-                itemHandler.setStackInSlot(SLOT_OUT, produced.copy());
-            } else {
-                output.grow(produced.getCount());
-                itemHandler.setStackInSlot(SLOT_OUT, output);
-            }
-        }
+        FluidContainerHelper.processContainerSlot(itemHandler, SLOT_IN, SLOT_OUT, tank, true);
     }
 
     public FluidStack getFluid() {

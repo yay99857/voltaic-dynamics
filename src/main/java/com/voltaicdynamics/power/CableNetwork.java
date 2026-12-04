@@ -118,12 +118,14 @@ public final class CableNetwork {
         long time = level.getGameTime();
         for (Acceptor acceptor : acceptors) {
             if (acceptor.pos.equals(sourcePos)) continue;
-            // A block touching several cables is one destination, not several.
-            if (!seen.add(acceptor.pos)) continue;
             IEnergyStorage storage = acceptor.storage();
+            // Check the face before deduplicating: a machine touching two cables has one disabled face and one
+            // enabled one, and the disabled face must not take the position out of the running.
             if (storage == null || !storage.canReceive()) continue;
             int room = acceptor.room(time);
             if (room <= 0) continue;
+            // A block touching several cables is one destination, not several.
+            if (!seen.add(acceptor.pos)) continue;
             Target target = new Target(acceptor, storage, room);
             if (storage.canExtract()) {
                 storages.add(target);

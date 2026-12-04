@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -61,11 +62,16 @@ public class ThermoelectricGeneratorBlockEntity extends VoltaicBlockEntity {
             return new Source(Kind.HOT, 20, Blocks.OBSIDIAN.defaultBlockState());
         }
         if (fluid.is(Fluids.FLOWING_LAVA)) {
-            return new Source(Kind.HOT, 20, null);
+            return new Source(Kind.HOT, 10, null);
         }
         if (state.is(Blocks.MAGMA_BLOCK)) return new Source(Kind.HOT, 12, Blocks.NETHERRACK.defaultBlockState());
-        if (state.is(Blocks.CAMPFIRE) || state.is(Blocks.SOUL_CAMPFIRE) || state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE)) {
-            return new Source(Kind.HOT, 15, null);
+        if (state.is(Blocks.CAMPFIRE) || state.is(Blocks.SOUL_CAMPFIRE)) {
+            // An unlit campfire gives nothing; a lit one is put out after wearing.
+            if (!state.hasProperty(BlockStateProperties.LIT) || !state.getValue(BlockStateProperties.LIT)) return null;
+            return new Source(Kind.HOT, 15, state.setValue(BlockStateProperties.LIT, false));
+        }
+        if (state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE)) {
+            return new Source(Kind.HOT, 15, Blocks.AIR.defaultBlockState());
         }
 
         if (state.is(Blocks.BLUE_ICE)) return new Source(Kind.COLD, 25, Blocks.PACKED_ICE.defaultBlockState());

@@ -44,6 +44,11 @@ public class ElectricFurnaceBlockEntity extends ProcessingMachineBlockEntity {
         return ticksPerItem();
     }
 
+    @Override
+    protected void clearRecipeCache() {
+        cachedRecipe = null;
+    }
+
     private Optional<RecipeHolder<SmeltingRecipe>> findRecipe(ItemStack input) {
         if (level == null || input.isEmpty()) return Optional.empty();
         SingleRecipeInput recipeInput = new SingleRecipeInput(input);
@@ -58,7 +63,11 @@ public class ElectricFurnaceBlockEntity extends ProcessingMachineBlockEntity {
 
     @Override
     protected boolean isValidInput(ItemStack stack) {
-        return findRecipe(stack).isPresent();
+        if (level == null || stack.isEmpty()) return false;
+        SingleRecipeInput recipeInput = new SingleRecipeInput(stack);
+        // Read-only: pipe and hopper queries must not replace the cache the running operation relies on.
+        if (cachedRecipe != null && cachedRecipe.value().matches(recipeInput, level)) return true;
+        return level.getRecipeManager().getRecipeFor(RecipeType.SMELTING, recipeInput, level).isPresent();
     }
 
     @Nullable
@@ -68,7 +77,7 @@ public class ElectricFurnaceBlockEntity extends ProcessingMachineBlockEntity {
         Optional<RecipeHolder<SmeltingRecipe>> recipe = findRecipe(input);
         if (recipe.isEmpty()) return null;
         ItemStack result = recipe.get().value().assemble(new SingleRecipeInput(input), level.registryAccess());
-        return new Craft(result, ticksPerItem(), recipe.get().value().getExperience(),
+        return new Craft(recipe.get().id(), result, ticksPerItem(), recipe.get().value().getExperience(),
                 times -> itemHandler.extractItem(SLOT_INPUT, times, false), input.getCount());
     }
 

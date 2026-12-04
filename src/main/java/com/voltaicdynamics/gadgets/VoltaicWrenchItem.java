@@ -23,6 +23,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.BlockEvent;
 
 import java.util.List;
 
@@ -59,8 +61,14 @@ public class VoltaicWrenchItem extends Item {
         if (player == null || !isVoltaic(state) || state.getBlock() instanceof WrenchConfigurable) {
             return InteractionResult.PASS;
         }
+        // Claimed chunks and Adventure mode: the wrench must not rotate or dismantle what the player may not build on.
+        if (!level.mayInteract(player, pos) || !player.mayBuild()) {
+            return InteractionResult.FAIL;
+        }
         if (player.isShiftKeyDown()) {
-            if (!level.isClientSide) dismantle((ServerLevel) level, pos, state, player, stack);
+            if (!level.isClientSide && !dismantle((ServerLevel) level, pos, state, player, stack)) {
+                return InteractionResult.FAIL;
+            }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
         if (state.hasProperty(HorizontalDirectionalBlock.FACING)) {
@@ -85,7 +93,11 @@ public class VoltaicWrenchItem extends Item {
     }
 
     /** Drops go straight to the player (inventory contents still spill, as when the block is broken). */
-    private static void dismantle(ServerLevel level, BlockPos pos, BlockState state, Player player, ItemStack wrench) {
+    private static boolean dismantle(ServerLevel level, BlockPos pos, BlockState state, Player player, ItemStack wrench) {
+        // Fire the break event so claim/protection mods can refuse the removal.
+        BlockEvent.BreakEvent event = new BlockEvent.BreakEvent(level, pos, state, player);
+        NeoForge.EVENT_BUS.post(event);
+        if (event.isCanceled()) return false;
         BlockEntity be = level.getBlockEntity(pos);
         List<ItemStack> drops = Block.getDrops(state, level, pos, be, player, wrench);
         level.removeBlock(pos, false);
@@ -93,6 +105,7 @@ public class VoltaicWrenchItem extends Item {
             if (!player.getInventory().add(drop)) player.drop(drop, false);
         }
         level.playSound(null, pos, state.getSoundType(level, pos, player).getBreakSound(), SoundSource.BLOCKS, 1.0F, 0.9F);
+        return true;
     }
 
     @Override

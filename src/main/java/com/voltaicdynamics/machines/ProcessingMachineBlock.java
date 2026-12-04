@@ -24,7 +24,6 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
-import com.voltaicdynamics.core.ModDataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -78,7 +77,7 @@ public abstract class ProcessingMachineBlock extends BaseEntityBlock {
     /** A machine item raised with a Tier Installer says so. */
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        MachineTier tier = stack.get(ModDataComponents.MACHINE_TIER.get());
+        MachineTier tier = stack.get(VoltaicMachines.MACHINE_TIER.get());
         if (tier != null && tier != MachineTier.BASIC) {
             tooltip.add(Component.translatable("jade.voltaicdynamics.tier", TierInstallerItem.tierName(tier), tier.parallel())
                     .withStyle(tier.color()));

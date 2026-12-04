@@ -4,6 +4,7 @@ import com.voltaicdynamics.VoltaicDynamics;
 import com.voltaicdynamics.core.VoltaicCore;
 import com.voltaicdynamics.machines.recipe.ModRecipes;
 
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -22,9 +23,17 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class VoltaicMachines {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(VoltaicDynamics.MOD_ID);
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(VoltaicDynamics.MOD_ID);
+    public static final DeferredRegister.DataComponents DATA_COMPONENTS =
+            DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, VoltaicDynamics.MOD_ID);
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, VoltaicDynamics.MOD_ID);
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, VoltaicDynamics.MOD_ID);
+
+    /** Tier of an Electric Furnace, Alloy Smelter or Pulverizer item (kept when the machine is broken). */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<MachineTier>> MACHINE_TIER =
+            DATA_COMPONENTS.registerComponentType("machine_tier", builder -> builder
+                    .persistent(MachineTier.CODEC)
+                    .networkSynchronized(MachineTier.STREAM_CODEC));
 
     // Blocks
     public static final DeferredBlock<ElectricFurnaceBlock> ELECTRIC_FURNACE = BLOCKS.register(
@@ -89,6 +98,7 @@ public final class VoltaicMachines {
 
         BLOCKS.register(modEventBus);
         ITEMS.register(modEventBus);
+        DATA_COMPONENTS.register(modEventBus);
         BLOCK_ENTITIES.register(modEventBus);
         MENUS.register(modEventBus);
         ModRecipes.TYPES.register(modEventBus);

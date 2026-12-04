@@ -247,4 +247,62 @@ public class MachineGameTests {
                 "the upgrade slots take an ingot");
         helper.succeed();
     }
+
+    /** A stack of Gravel all becomes Sand; it must not fall into a flint recipe. */
+    @GameTest(template = EMPTY, timeoutTicks = 500)
+    public static void pulverizerTurnsStackOfGravelIntoSand(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(2, 1, 2);
+        helper.setBlock(pos, VoltaicMachines.PULVERIZER.get());
+        PulverizerBlockEntity pulverizer = helper.getBlockEntity(pos);
+        var items = pulverizer.getItemHandler(null);
+        items.insertItem(PulverizerBlockEntity.SLOT_INPUT, new ItemStack(Items.GRAVEL, 4), false);
+        power(pulverizer, 20_000);
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(items.getStackInSlot(PulverizerBlockEntity.SLOT_INPUT).isEmpty(), "gravel left in the input");
+            ItemStack out = items.getStackInSlot(PulverizerBlockEntity.SLOT_OUTPUT);
+            helper.assertTrue(out.is(Items.SAND) && out.getCount() == 4, "output is " + out);
+        });
+    }
+
+    /** Swapping the input mid-craft restarts the operation instead of handing over the old progress to the new recipe. */
+    @GameTest(template = EMPTY, timeoutTicks = 500)
+    public static void processingMachineResetsProgressOnRecipeSwap(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(2, 1, 2);
+        helper.setBlock(pos, VoltaicMachines.ELECTRIC_FURNACE.get());
+        ElectricFurnaceBlockEntity furnace = helper.getBlockEntity(pos);
+        var items = furnace.getItemHandler(null);
+        items.insertItem(ElectricFurnaceBlockEntity.SLOT_INPUT, new ItemStack(Items.RAW_IRON), false);
+        power(furnace, 20_000);
+
+        helper.runAfterDelay(25, () -> {
+            helper.assertTrue(furnace.getProgress() > 20, "furnace did not get far enough: " + furnace.getProgress());
+            items.getStackInSlot(ElectricFurnaceBlockEntity.SLOT_INPUT).shrink(1);
+            helper.assertTrue(items.insertItem(ElectricFurnaceBlockEntity.SLOT_INPUT, new ItemStack(Items.RAW_GOLD), false).isEmpty(),
+                    "gold was not accepted");
+            helper.runAfterDelay(2, () -> {
+                helper.assertTrue(furnace.getProgress() < 20,
+                        "old progress carried into the gold recipe: " + furnace.getProgress());
+                helper.succeedWhen(() -> {
+                    ItemStack out = items.getStackInSlot(ElectricFurnaceBlockEntity.SLOT_OUTPUT);
+                    helper.assertTrue(out.is(Items.GOLD_INGOT), "gold was not smelted: " + out);
+                });
+            });
+        });
+    }
+
+    /** The output slot never accepts more than a whole stack, even when it is empty. */
+    @GameTest(template = EMPTY)
+    public static void processingMachineDoesNotOverstackUnstackableOutput(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(2, 1, 2);
+        helper.setBlock(pos, VoltaicMachines.ELECTRIC_FURNACE.get());
+        ElectricFurnaceBlockEntity furnace = helper.getBlockEntity(pos);
+
+        // A filled bucket is unstackable (an empty one stacks to 16 in 1.21.1).
+        helper.assertFalse(furnace.canOutput(new ItemStack(Items.WATER_BUCKET, 2)), "two filled buckets fit in one slot");
+        helper.assertTrue(furnace.canOutput(new ItemStack(Items.WATER_BUCKET, 1)), "one filled bucket does not fit in an empty slot");
+        helper.assertFalse(furnace.canOutput(new ItemStack(Items.ENDER_PEARL, 17)), "17 ender pearls fit in one slot");
+        helper.assertTrue(furnace.canOutput(new ItemStack(Items.ENDER_PEARL, 16)), "16 ender pearls do not fit in an empty slot");
+        helper.succeed();
+    }
 }

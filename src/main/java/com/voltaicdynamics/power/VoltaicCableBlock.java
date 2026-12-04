@@ -104,6 +104,16 @@ public class VoltaicCableBlock extends BaseEntityBlock {
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock, BlockPos neighborPos, boolean movedByPiston) {
         super.neighborChanged(state, level, pos, neighborBlock, neighborPos, movedByPiston);
         if (level instanceof ServerLevel serverLevel) {
+            // A capability can appear without a shape update (a machine's face switched on in its GUI), so the
+            // arm has to be re-evaluated here too.
+            Direction dir = Direction.fromDelta(neighborPos.getX() - pos.getX(),
+                    neighborPos.getY() - pos.getY(), neighborPos.getZ() - pos.getZ());
+            if (dir != null) {
+                boolean connects = canConnectTo(level, pos, dir);
+                if (connects != isConnected(state, dir)) {
+                    level.setBlock(pos, setConnected(state, dir, connects), Block.UPDATE_ALL);
+                }
+            }
             CableNetworkManager.get(serverLevel).onNeighborChanged(pos, neighborPos);
         }
     }
@@ -116,6 +126,18 @@ public class VoltaicCableBlock extends BaseEntityBlock {
             case WEST -> state.getValue(WEST);
             case UP -> state.getValue(UP);
             case DOWN -> state.getValue(DOWN);
+        };
+    }
+
+    /** Returns {@code state} with the arm pointing at {@code direction} connected or not. */
+    public static BlockState setConnected(BlockState state, Direction direction, boolean connects) {
+        return switch (direction) {
+            case NORTH -> state.setValue(NORTH, connects);
+            case SOUTH -> state.setValue(SOUTH, connects);
+            case EAST -> state.setValue(EAST, connects);
+            case WEST -> state.setValue(WEST, connects);
+            case UP -> state.setValue(UP, connects);
+            case DOWN -> state.setValue(DOWN, connects);
         };
     }
 
@@ -153,15 +175,7 @@ public class VoltaicCableBlock extends BaseEntityBlock {
 
     @Override
     protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
-        boolean connects = canConnectTo(level, pos, direction);
-        return switch (direction) {
-            case NORTH -> state.setValue(NORTH, connects);
-            case SOUTH -> state.setValue(SOUTH, connects);
-            case EAST -> state.setValue(EAST, connects);
-            case WEST -> state.setValue(WEST, connects);
-            case UP -> state.setValue(UP, connects);
-            case DOWN -> state.setValue(DOWN, connects);
-        };
+        return setConnected(state, direction, canConnectTo(level, pos, direction));
     }
 
     @Override

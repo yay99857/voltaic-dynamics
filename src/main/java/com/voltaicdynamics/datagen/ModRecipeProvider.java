@@ -325,8 +325,6 @@ public class ModRecipeProvider extends RecipeProvider {
                 new ItemStack(Items.GRAVEL), 0F, 60, 0F);
         crush(output, "sand_from_gravel", SizedIngredient.of(Tags.Items.GRAVELS, 1),
                 new ItemStack(Items.SAND), 0F, 60, 0F);
-        crush(output, "flint_from_gravel", SizedIngredient.of(Items.GRAVEL, 2),
-                new ItemStack(Items.FLINT), 0F, 80, 0F);
     }
 
     private static void metal(RecipeOutput output, String metal, TagKey<Item> ores, TagKey<Item> raw, TagKey<Item> ingots,
