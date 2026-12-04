@@ -1,13 +1,13 @@
 package com.voltaicdynamics.compat.jade;
 
 import com.voltaicdynamics.VoltaicDynamics;
+import com.voltaicdynamics.core.ModDataComponents;
 import com.voltaicdynamics.generators.CombustionGeneratorBlock;
 import com.voltaicdynamics.generators.CombustionGeneratorBlockEntity;
 import com.voltaicdynamics.generators.FluidGeneratorBlock;
 import com.voltaicdynamics.generators.FluidGeneratorBlockEntity;
 import com.voltaicdynamics.generators.ThermoelectricGeneratorBlock;
 import com.voltaicdynamics.generators.ThermoelectricGeneratorBlockEntity;
-import com.voltaicdynamics.core.ModDataComponents;
 import com.voltaicdynamics.logistics.FluidTankBlock;
 import com.voltaicdynamics.logistics.FluidTankBlockEntity;
 import com.voltaicdynamics.logistics.LogisticsCableBlock;
@@ -15,19 +15,19 @@ import com.voltaicdynamics.logistics.LogisticsCableBlockEntity;
 import com.voltaicdynamics.logistics.LogisticsNetwork;
 import com.voltaicdynamics.logistics.LogisticsNetworkManager;
 import com.voltaicdynamics.machines.MachineTier;
-import com.voltaicdynamics.machines.TierInstallerItem;
 import com.voltaicdynamics.machines.ProcessingMachineBlock;
 import com.voltaicdynamics.machines.ProcessingMachineBlockEntity;
+import com.voltaicdynamics.machines.TierInstallerItem;
 import com.voltaicdynamics.power.VoltaicCableBlockEntity;
 
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.fluids.SimpleFluidContent;
-import snownee.jade.api.Accessor;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.IBlockComponentProvider;
 import snownee.jade.api.IServerDataProvider;
@@ -44,16 +44,11 @@ import snownee.jade.api.view.ViewGroup;
 
 import java.util.List;
 
-/**
- * Jade: energy and inventories come from Jade's own capability readers. This adds the furnace progress and
- * the generators' current output, and hides the cable's energy (a cable stores nothing; its capacity only
- * tells other mods how much it accepts, which Jade would show as "0 / 2,000 FE").
- */
 @WailaPlugin(VoltaicDynamics.MOD_ID)
 public class VoltaicJadePlugin implements IWailaPlugin {
-    static final ResourceLocation MACHINE_INFO = ResourceLocation.fromNamespaceAndPath(VoltaicDynamics.MOD_ID, "machine_info");
-    static final ResourceLocation TANK_ICON = ResourceLocation.fromNamespaceAndPath(VoltaicDynamics.MOD_ID, "tank_icon");
-    static final ResourceLocation CABLE_ENERGY = ResourceLocation.fromNamespaceAndPath(VoltaicDynamics.MOD_ID, "cable_energy");
+    static final ResourceLocation MACHINE_INFO = VoltaicDynamics.id("machine_info");
+    static final ResourceLocation TANK_ICON = VoltaicDynamics.id("tank_icon");
+    static final ResourceLocation CABLE_ENERGY = VoltaicDynamics.id("cable_energy");
 
     @Override
     public void register(IWailaCommonRegistration registration) {
@@ -85,28 +80,27 @@ public class VoltaicJadePlugin implements IWailaPlugin {
 
         @Override
         public void appendServerData(CompoundTag data, BlockAccessor accessor) {
-            switch (accessor.getBlockEntity()) {
-                case ProcessingMachineBlockEntity machine -> {
-                    data.putInt("Progress", machine.getProgress());
-                    data.putInt("Total", machine.getMaxProgress());
-                    data.putInt("Tier", machine.getTier().ordinal());
-                }
-                case LogisticsCableBlockEntity cable -> {
-                    if (accessor.getLevel() instanceof ServerLevel level
-                            && cable.getBlockState().getBlock() instanceof LogisticsCableBlock block) {
-                        LogisticsNetwork network = LogisticsNetworkManager.get(level, block.kind()).getNetwork(cable.getBlockPos());
-                        if (network != null) {
-                            data.putInt("Cables", network.size());
-                            data.putInt("Pulls", network.pullCount());
-                            data.putInt("Targets", network.targetCount());
-                        }
+            BlockEntity be = accessor.getBlockEntity();
+            if (be instanceof ProcessingMachineBlockEntity machine) {
+                data.putInt("Progress", machine.getProgress());
+                data.putInt("Total", machine.getMaxProgress());
+                data.putInt("Tier", machine.getTier().ordinal());
+            } else if (be instanceof LogisticsCableBlockEntity cable) {
+                if (accessor.getLevel() instanceof ServerLevel level
+                        && cable.getBlockState().getBlock() instanceof LogisticsCableBlock block) {
+                    LogisticsNetwork network = LogisticsNetworkManager.get(level, block.kind()).getNetwork(cable.getBlockPos());
+                    if (network != null) {
+                        data.putInt("Cables", network.size());
+                        data.putInt("Pulls", network.pullCount());
+                        data.putInt("Targets", network.targetCount());
                     }
                 }
-                case CombustionGeneratorBlockEntity generator -> data.putInt("Rate", generator.getCurrentRate());
-                case FluidGeneratorBlockEntity generator -> data.putInt("Rate", generator.getCurrentRate());
-                case ThermoelectricGeneratorBlockEntity generator -> data.putInt("Rate", generator.getLastGenerated());
-                default -> {
-                }
+            } else if (be instanceof CombustionGeneratorBlockEntity generator) {
+                data.putInt("Rate", generator.getCurrentRate());
+            } else if (be instanceof FluidGeneratorBlockEntity generator) {
+                data.putInt("Rate", generator.getCurrentRate());
+            } else if (be instanceof ThermoelectricGeneratorBlockEntity generator) {
+                data.putInt("Rate", generator.getLastGenerated());
             }
         }
 
@@ -136,10 +130,6 @@ public class VoltaicJadePlugin implements IWailaPlugin {
         }
     }
 
-    /**
-     * The tank's icon carries the fluid the block holds, so it shows the fill level and colour like the item does.
-     * Reads the client block entity, which the tank keeps in sync for its renderer.
-     */
     enum TankIcon implements IBlockComponentProvider {
         INSTANCE;
 
@@ -153,7 +143,7 @@ public class VoltaicJadePlugin implements IWailaPlugin {
             if (!(accessor.getBlockEntity() instanceof FluidTankBlockEntity tank)) return currentIcon;
             ItemStack stack = new ItemStack(tank.getBlockState().getBlock());
             if (!tank.getFluid().isEmpty()) {
-                stack.set(ModDataComponents.FLUID.get(), SimpleFluidContent.copyOf(tank.getFluid()));
+                ModDataComponents.setFluid(stack, tank.getFluid());
             }
             return IElementHelper.get().item(stack);
         }
@@ -163,7 +153,7 @@ public class VoltaicJadePlugin implements IWailaPlugin {
         }
     }
 
-    enum NoCableEnergy implements IServerExtensionProvider<CompoundTag> {
+    enum NoCableEnergy implements IServerExtensionProvider<Object, CompoundTag> {
         INSTANCE;
 
         @Override
@@ -172,8 +162,8 @@ public class VoltaicJadePlugin implements IWailaPlugin {
         }
 
         @Override
-        public List<ViewGroup<CompoundTag>> getGroups(Accessor<?> accessor) {
-            return List.of(); // handled: show no energy bar for cables
+        public List<ViewGroup<CompoundTag>> getGroups(ServerPlayer player, ServerLevel level, Object target, boolean showDetails) {
+            return List.of();
         }
     }
 }

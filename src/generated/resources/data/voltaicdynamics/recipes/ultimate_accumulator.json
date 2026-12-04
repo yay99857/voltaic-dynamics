@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "A": {
+      "tag": "voltaicdynamics:alloys/galvanic"
+    },
+    "B": {
+      "item": "voltaicdynamics:elite_accumulator"
+    },
+    "N": {
+      "tag": "forge:ingots/netherite"
+    },
+    "R": {
+      "tag": "forge:storage_blocks/redstone"
+    }
+  },
+  "pattern": [
+    "ANA",
+    "RBR",
+    "ANA"
+  ],
+  "result": {
+    "item": "voltaicdynamics:ultimate_accumulator"
+  },
+  "show_notification": true
+}

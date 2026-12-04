@@ -16,7 +16,6 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -61,7 +60,7 @@ public abstract class LogisticsCableBlock extends BaseEntityBlock implements Wre
     public static final EnumProperty<ConnectionType> DOWN = EnumProperty.create("down", ConnectionType.class);
 
     private static final TagKey<Item> WRENCHES = TagKey.create(net.minecraft.core.registries.Registries.ITEM,
-            ResourceLocation.fromNamespaceAndPath("c", "tools/wrench"));
+            new ResourceLocation("forge", "tools/wrench"));
 
     private static final double CORE_MIN = 5.0 / 16.0;
     private static final double CORE_MAX = 11.0 / 16.0;
@@ -102,7 +101,7 @@ public abstract class LogisticsCableBlock extends BaseEntityBlock implements Wre
     }
 
     @Override
-    protected RenderShape getRenderShape(BlockState state) {
+    public RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;
     }
 
@@ -144,13 +143,13 @@ public abstract class LogisticsCableBlock extends BaseEntityBlock implements Wre
     }
 
     @Override
-    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level,
+    public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level,
                                      BlockPos pos, BlockPos neighborPos) {
         return state.setValue(property(direction), compute(level, pos, direction, connection(state, direction)));
     }
 
     @Override
-    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
         super.onPlace(state, level, pos, oldState, movedByPiston);
         if (level instanceof ServerLevel serverLevel && oldState.is(this) && oldState != state) {
             LogisticsNetworkManager.get(serverLevel, kind).invalidateAt(pos);
@@ -158,7 +157,7 @@ public abstract class LogisticsCableBlock extends BaseEntityBlock implements Wre
     }
 
     @Override
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock, BlockPos neighborPos,
+    public void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock, BlockPos neighborPos,
                                    boolean movedByPiston) {
         super.neighborChanged(state, level, pos, neighborBlock, neighborPos, movedByPiston);
         if (level instanceof ServerLevel serverLevel) {
@@ -179,20 +178,13 @@ public abstract class LogisticsCableBlock extends BaseEntityBlock implements Wre
     // ---- configuring arms ----
 
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-                                              InteractionHand hand, BlockHitResult hit) {
-        if (stack.is(WRENCHES)) {
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (stack.is(WRENCHES) || (stack.isEmpty() && player.isShiftKeyDown())) {
             configure(state, level, pos, player, hit);
-            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+            return InteractionResult.sidedSuccess(level.isClientSide);
         }
-        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-    }
-
-    @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!player.isShiftKeyDown()) return InteractionResult.PASS;
-        configure(state, level, pos, player, hit);
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.PASS;
     }
 
     /** The arm under the cursor: the one sticking out of the core, or the face of the core that was clicked. */
@@ -252,7 +244,7 @@ public abstract class LogisticsCableBlock extends BaseEntityBlock implements Wre
     // ---- shape ----
 
     @Override
-    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         int key = 0;
         for (Direction dir : Direction.values()) {
             ConnectionType type = connection(state, dir);
@@ -298,7 +290,7 @@ public abstract class LogisticsCableBlock extends BaseEntityBlock implements Wre
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, @Nullable BlockGetter level, List<Component> tooltip, TooltipFlag flag) {
         String name = kind == LogisticsKind.ITEM ? "item_cable" : "fluid_cable";
         Object rate = kind == LogisticsKind.ITEM
                 ? VoltaicConfig.get(VoltaicConfig.ITEM_CABLE_ITEMS) + " / " + String.format("%.1f", VoltaicConfig.get(VoltaicConfig.ITEM_CABLE_INTERVAL) / 20.0) + " s"

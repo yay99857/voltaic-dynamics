@@ -5,6 +5,7 @@ import com.voltaicdynamics.VoltaicDynamics;
 import com.voltaicdynamics.machines.AlloySmelterBlockEntity;
 import com.voltaicdynamics.machines.VoltaicMachines;
 import com.voltaicdynamics.machines.recipe.AlloyingRecipe;
+import com.voltaicdynamics.machines.recipe.SizedIngredient;
 
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
@@ -12,39 +13,35 @@ import mezz.jei.api.gui.drawable.IDrawableAnimated;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
+import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.crafting.RecipeHolder;
-import net.neoforged.neoforge.common.crafting.SizedIngredient;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
-/** JEI page for {@code voltaicdynamics:alloying}: three inputs, an animated arrow, the result, time and energy. */
-public class AlloyingCategory implements IRecipeCategory<RecipeHolder<AlloyingRecipe>> {
-    public static final RecipeType<RecipeHolder<AlloyingRecipe>> TYPE =
-            RecipeType.createRecipeHolderType(ResourceLocation.fromNamespaceAndPath(VoltaicDynamics.MOD_ID, "alloying"));
+public class AlloyingCategory implements IRecipeCategory<AlloyingRecipe> {
+    public static final RecipeType<AlloyingRecipe> TYPE =
+            RecipeType.create(VoltaicDynamics.MOD_ID, "alloying", AlloyingRecipe.class);
     private static final int WIDTH = 120;
     private static final int HEIGHT = 40;
 
     private final IGuiHelper guiHelper;
     private final IDrawable icon;
-    private final IDrawable arrow;
     private final Map<Integer, IDrawableAnimated> arrows = new HashMap<>();
 
     public AlloyingCategory(IGuiHelper guiHelper) {
         this.guiHelper = guiHelper;
-        this.icon = guiHelper.createDrawableItemLike(VoltaicMachines.ALLOY_SMELTER.get());
-        this.arrow = guiHelper.getRecipeArrow();
+        this.icon = guiHelper.createDrawableItemStack(new ItemStack(VoltaicMachines.ALLOY_SMELTER.get()));
     }
 
     @Override
-    public RecipeType<RecipeHolder<AlloyingRecipe>> getRecipeType() {
+    public RecipeType<AlloyingRecipe> getRecipeType() {
         return TYPE;
     }
 
@@ -69,24 +66,23 @@ public class AlloyingCategory implements IRecipeCategory<RecipeHolder<AlloyingRe
     }
 
     @Override
-    public void setRecipe(IRecipeLayoutBuilder builder, RecipeHolder<AlloyingRecipe> holder, IFocusGroup focuses) {
-        AlloyingRecipe recipe = holder.value();
+    public void setRecipe(IRecipeLayoutBuilder builder, AlloyingRecipe recipe, IFocusGroup focuses) {
         for (int i = 0; i < recipe.ingredients().size(); i++) {
             SizedIngredient ingredient = recipe.ingredients().get(i);
-            builder.addInputSlot(1 + i * 18, 4)
+            builder.addSlot(RecipeIngredientRole.INPUT, 1 + i * 18, 4)
                     .setStandardSlotBackground()
                     .addItemStacks(Arrays.asList(ingredient.getItems()));
         }
         for (int i = recipe.ingredients().size(); i < AlloyingRecipe.MAX_INGREDIENTS; i++) {
-            builder.addInputSlot(1 + i * 18, 4).setStandardSlotBackground();
+            builder.addSlot(RecipeIngredientRole.INPUT, 1 + i * 18, 4).setStandardSlotBackground();
         }
-        builder.addOutputSlot(97, 4).setOutputSlotBackground().addItemStack(recipe.result());
+        builder.addSlot(RecipeIngredientRole.OUTPUT, 97, 4).setOutputSlotBackground().addItemStack(recipe.result());
         builder.setShapeless(WIDTH - 10, 0);
     }
 
     @Override
-    public void draw(RecipeHolder<AlloyingRecipe> holder, IRecipeSlotsView slots, GuiGraphics g, double mouseX, double mouseY) {
-        int ticks = AlloySmelterBlockEntity.scaledTime(holder.value().time());
+    public void draw(AlloyingRecipe recipe, IRecipeSlotsView slots, GuiGraphics g, double mouseX, double mouseY) {
+        int ticks = AlloySmelterBlockEntity.scaledTime(recipe.time());
         arrows.computeIfAbsent(ticks, t -> guiHelper.createAnimatedRecipeArrow(t)).draw(g, 62, 4);
         var font = Minecraft.getInstance().font;
         int energy = ticks * VoltaicConfig.get(VoltaicConfig.ALLOY_ENERGY_PER_TICK);

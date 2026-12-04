@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "tag": "voltaicdynamics:alloys/galvanic"
+    },
+    "G": {
+      "tag": "forge:ingots/gold"
+    },
+    "L": {
+      "tag": "forge:gems/lapis"
+    }
+  },
+  "pattern": [
+    " L ",
+    "LAL",
+    " G "
+  ],
+  "result": {
+    "item": "voltaicdynamics:efficiency_upgrade"
+  },
+  "show_notification": true
+}

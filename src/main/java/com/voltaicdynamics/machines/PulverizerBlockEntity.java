@@ -6,23 +6,21 @@ import com.voltaicdynamics.machines.recipe.ModRecipes;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
-/** One input, one output: runs {@code voltaicdynamics:crushing} recipes with FE. */
 public class PulverizerBlockEntity extends ProcessingMachineBlockEntity {
     public static final int SLOT_INPUT = 0;
     public static final int SLOT_OUTPUT = 1;
 
     @Nullable
-    private RecipeHolder<CrushingRecipe> cachedRecipe;
+    private CrushingRecipe cachedRecipe;
 
     public PulverizerBlockEntity(BlockPos pos, BlockState blockState) {
         super(VoltaicMachines.PULVERIZER_BE.get(), pos, blockState, 1, VoltaicConfig.get(VoltaicConfig.PULVERIZER_CAPACITY));
@@ -38,7 +36,6 @@ public class PulverizerBlockEntity extends ProcessingMachineBlockEntity {
         return CrushingRecipe.DEFAULT_TIME;
     }
 
-    /** Recipe time scaled by the config speed multiplier. */
     public static int scaledTime(int recipeTime) {
         return Math.max(1, (int) Math.round(recipeTime * VoltaicConfig.get(VoltaicConfig.PULVERIZER_TIME_MULTIPLIER)));
     }
@@ -51,8 +48,8 @@ public class PulverizerBlockEntity extends ProcessingMachineBlockEntity {
     @Override
     protected boolean isValidInput(ItemStack stack) {
         if (level == null || stack.isEmpty()) return false;
-        for (RecipeHolder<CrushingRecipe> holder : level.getRecipeManager().getAllRecipesFor(ModRecipes.CRUSHING.get())) {
-            if (holder.value().uses(stack)) return true;
+        for (CrushingRecipe recipe : level.getRecipeManager().getAllRecipesFor(ModRecipes.CRUSHING.get())) {
+            if (recipe.uses(stack)) return true;
         }
         return false;
     }
@@ -62,16 +59,15 @@ public class PulverizerBlockEntity extends ProcessingMachineBlockEntity {
     protected Craft findCraft(Level level) {
         ItemStack stack = itemHandler.getStackInSlot(SLOT_INPUT);
         if (stack.isEmpty()) return null;
-        SingleRecipeInput input = new SingleRecipeInput(stack);
-        RecipeHolder<CrushingRecipe> holder = cachedRecipe;
-        if (holder == null || !holder.value().matches(input, level)) {
-            holder = level.getRecipeManager().getRecipeFor(ModRecipes.CRUSHING.get(), input, level).orElse(null);
-            if (holder == null) return null;
-            cachedRecipe = holder;
+        SimpleContainer input = new SimpleContainer(stack);
+        CrushingRecipe recipe = cachedRecipe;
+        if (recipe == null || !recipe.matches(input, level)) {
+            recipe = level.getRecipeManager().getRecipeFor(ModRecipes.CRUSHING.get(), input, level).orElse(null);
+            if (recipe == null) return null;
+            cachedRecipe = recipe;
         }
-        CrushingRecipe recipe = holder.value();
         int count = recipe.ingredient().count();
-        return new Craft(holder.id(), recipe.assemble(input, level.registryAccess()), scaledTime(recipe.time()),
+        return new Craft(recipe.getId(), recipe.assemble(input, level.registryAccess()), scaledTime(recipe.time()),
                 recipe.experience(), times -> itemHandler.extractItem(SLOT_INPUT, count * times, false),
                 recipe.bonusChance(), stack.getCount() / Math.max(1, count));
     }

@@ -1,5 +1,7 @@
 package com.voltaicdynamics.gametest;
 
+import static com.voltaicdynamics.gametest.GameTestSupport.*;
+
 import com.voltaicdynamics.VoltaicDynamics;
 import com.voltaicdynamics.core.ModDataComponents;
 import com.voltaicdynamics.logistics.ConnectionType;
@@ -16,12 +18,12 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.IFluidHandler;
 import java.util.List;
 
 import static com.voltaicdynamics.gametest.GameTestSupport.EMPTY;
@@ -78,15 +80,15 @@ public class LogisticsGameTests {
         helper.assertTrue(LogisticsCableBlock.connection(helper.getBlockState(cables[0]), Direction.WEST) == ConnectionType.BLOCK,
                 "cable did not connect to the chest");
         setArm(helper, cables[0], Direction.WEST, ConnectionType.PULL);
-        var chest = helper.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,
-                helper.absolutePos(source), null);
+        var chest = helper.getLevel().getBlockEntity(helper.absolutePos(source))
+                .getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER, null).orElseThrow(IllegalStateException::new);
         chest.insertItem(0, new ItemStack(Items.COBBLESTONE, 40), false);
         helper.succeedWhen(() -> {
-            var target = helper.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,
-                    helper.absolutePos(sink), null);
+            var target = helper.getLevel().getBlockEntity(helper.absolutePos(sink))
+                    .getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER, null).orElseThrow(IllegalStateException::new);
             int moved = 0;
             for (int i = 0; i < target.getSlots(); i++) moved += target.getStackInSlot(i).getCount();
-            helper.assertValueEqual(moved, 40, "items in the target chest");
+            assertEq(helper, moved, 40, "items in the target chest");
         });
     }
 
@@ -101,11 +103,11 @@ public class LogisticsGameTests {
         for (BlockPos cable : cables) helper.setBlock(cable, VoltaicLogistics.FLUID_CABLE.get());
         connectCables(helper, cables);
         setArm(helper, cables[0], Direction.WEST, ConnectionType.PULL);
-        FluidTankBlockEntity from = helper.getBlockEntity(source);
+        FluidTankBlockEntity from = be(helper, source);
         from.getTank().fill(new FluidStack(Fluids.WATER, 5_000), IFluidHandler.FluidAction.EXECUTE);
         helper.succeedWhen(() -> {
-            FluidTankBlockEntity to = helper.getBlockEntity(sink);
-            helper.assertValueEqual(to.getFluid().getAmount(), 5_000, "water in the target tank");
+            FluidTankBlockEntity to = be(helper, sink);
+            assertEq(helper, to.getFluid().getAmount(), 5_000, "water in the target tank");
         });
     }
 
@@ -122,8 +124,8 @@ public class LogisticsGameTests {
         setArm(helper, cables[0], Direction.WEST, ConnectionType.PULL);
         setArm(helper, cables[1], Direction.EAST, ConnectionType.DISABLED);
         connectCables(helper, cables[2]);
-        var chest = helper.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,
-                helper.absolutePos(source), null);
+        var chest = helper.getLevel().getBlockEntity(helper.absolutePos(source))
+                .getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER, null).orElseThrow(IllegalStateException::new);
         chest.insertItem(0, new ItemStack(Items.COBBLESTONE, 16), false);
         helper.runAfterDelay(60, () -> {
             helper.assertContainerEmpty(sink);
@@ -136,13 +138,13 @@ public class LogisticsGameTests {
     public static void tankKeepsFluidWhenBroken(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, VoltaicLogistics.FLUID_TANK.get());
-        FluidTankBlockEntity tank = helper.getBlockEntity(pos);
+        FluidTankBlockEntity tank = be(helper, pos);
         tank.getTank().fill(new FluidStack(Fluids.LAVA, 3_000), IFluidHandler.FluidAction.EXECUTE);
         helper.getLevel().destroyBlock(helper.absolutePos(pos), true);
         List<ItemEntity> drops = helper.getEntities(EntityType.ITEM, pos, 2.0);
         helper.assertTrue(drops.size() == 1, "expected one drop, got " + drops.size());
-        var content = drops.get(0).getItem().get(ModDataComponents.FLUID.get());
-        helper.assertTrue(content != null && content.is(Fluids.LAVA) && content.getAmount() == 3_000, "dropped tank holds " + content);
+        var content = ModDataComponents.getFluid(drops.get(0).getItem());
+        helper.assertTrue(!content.isEmpty() && content.getFluid() == Fluids.LAVA && content.getAmount() == 3_000, "dropped tank holds " + content);
         helper.succeed();
     }
 }

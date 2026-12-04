@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "A": {
+      "tag": "voltaicdynamics:alloys/galvanic"
+    },
+    "B": {
+      "item": "voltaicdynamics:advanced_accumulator"
+    },
+    "D": {
+      "tag": "forge:gems/diamond"
+    },
+    "R": {
+      "tag": "forge:storage_blocks/redstone"
+    }
+  },
+  "pattern": [
+    "DAD",
+    "RBR",
+    "DAD"
+  ],
+  "result": {
+    "item": "voltaicdynamics:elite_accumulator"
+  },
+  "show_notification": true
+}

@@ -1,10 +1,10 @@
 package com.voltaicdynamics.core.fluid;
 
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.fluids.FluidActionResult;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.items.ItemStackHandler;
+import net.minecraftforge.fluids.FluidActionResult;
+import net.minecraftforge.fluids.FluidUtil;
+import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.items.ItemStackHandler;
 
 /**
  * Moves one fluid container at a time between an input slot and an output slot. Only one item is taken from the
@@ -36,7 +36,7 @@ public final class FluidContainerHelper {
         ItemStack output = items.getStackInSlot(outSlot);
         int outLimit = Math.min(output.getMaxStackSize(), items.getSlotLimit(outSlot));
         if (!after.isEmpty() && !output.isEmpty()
-                && (!ItemStack.isSameItemSameComponents(output, after)
+                && (!ItemStack.isSameItemSameTags(output, after)
                 || output.getCount() + after.getCount() > outLimit)) {
             return;
         }

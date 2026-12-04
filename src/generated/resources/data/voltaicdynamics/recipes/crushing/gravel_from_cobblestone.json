@@ -1,0 +1,10 @@
+{
+  "type": "voltaicdynamics:crushing",
+  "ingredient": {
+    "tag": "forge:cobblestone/normal"
+  },
+  "result": {
+    "item": "minecraft:gravel"
+  },
+  "time": 60
+}

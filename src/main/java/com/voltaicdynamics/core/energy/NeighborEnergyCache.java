@@ -1,21 +1,15 @@
 package com.voltaicdynamics.core.energy;
 
 import net.minecraft.core.Direction;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.energy.IEnergyStorage;
 import org.jetbrains.annotations.Nullable;
 
-/**
- * Cached FE capabilities of the six neighbours of a block entity, so pushing energy every tick
- * does not repeat full capability lookups.
- */
+/** Neighbour FE capability lookups and push helper for block entities. */
 public final class NeighborEnergyCache {
     private final BlockEntity owner;
-    @SuppressWarnings("unchecked")
-    private final BlockCapabilityCache<IEnergyStorage, Direction>[] caches = new BlockCapabilityCache[6];
 
     public NeighborEnergyCache(BlockEntity owner) {
         this.owner = owner;
@@ -23,23 +17,13 @@ public final class NeighborEnergyCache {
 
     @Nullable
     public IEnergyStorage get(Direction direction) {
-        if (!(owner.getLevel() instanceof ServerLevel level)) return null;
-        BlockCapabilityCache<IEnergyStorage, Direction> cache = caches[direction.ordinal()];
-        if (cache == null) {
-            cache = BlockCapabilityCache.create(Capabilities.EnergyStorage.BLOCK, level,
-                    owner.getBlockPos().relative(direction), direction.getOpposite());
-            caches[direction.ordinal()] = cache;
-        }
-        return cache.getCapability();
+        Level level = owner.getLevel();
+        if (level == null || level.isClientSide) return null;
+        BlockEntity neighbor = level.getBlockEntity(owner.getBlockPos().relative(direction));
+        if (neighbor == null) return null;
+        return neighbor.getCapability(ForgeCapabilities.ENERGY, direction.getOpposite()).orElse(null);
     }
 
-    /**
-     * Pushes up to {@code maxTotal} FE from {@code source} into neighbours.
-     *
-     * @param consumersOnly when true, skips neighbours that can also give energy back (other batteries),
-     *                      which stops two storage blocks from bouncing the same energy every tick.
-     * @return FE actually moved
-     */
     public int push(IEnergyStorage source, int maxTotal, boolean consumersOnly) {
         int budget = source.extractEnergy(maxTotal, true);
         if (budget <= 0) return 0;

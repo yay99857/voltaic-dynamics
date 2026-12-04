@@ -1,0 +1,33 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "voltaicdynamics:pocket_accumulator"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    },
+    "has_voltaic_ingot": {
+      "conditions": {
+        "items": [
+          {
+            "tag": "forge:ingots/voltaic"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "requirements": [
+    [
+      "has_voltaic_ingot",
+      "has_the_recipe"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "voltaicdynamics:pocket_accumulator"
+    ]
+  },
+  "sends_telemetry_event": false
+}

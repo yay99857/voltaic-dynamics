@@ -12,21 +12,21 @@ import mezz.jei.api.gui.drawable.IDrawableAnimated;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
+import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
-/** JEI page for {@code voltaicdynamics:crushing}: input, animated arrow, result, bonus chance, time and energy. */
-public class CrushingCategory implements IRecipeCategory<RecipeHolder<CrushingRecipe>> {
-    public static final RecipeType<RecipeHolder<CrushingRecipe>> TYPE =
-            RecipeType.createRecipeHolderType(VoltaicDynamics.id("crushing"));
+public class CrushingCategory implements IRecipeCategory<CrushingRecipe> {
+    public static final RecipeType<CrushingRecipe> TYPE =
+            RecipeType.create(VoltaicDynamics.MOD_ID, "crushing", CrushingRecipe.class);
     private static final int WIDTH = 100;
     private static final int HEIGHT = 40;
 
@@ -36,11 +36,11 @@ public class CrushingCategory implements IRecipeCategory<RecipeHolder<CrushingRe
 
     public CrushingCategory(IGuiHelper guiHelper) {
         this.guiHelper = guiHelper;
-        this.icon = guiHelper.createDrawableItemLike(VoltaicMachines.PULVERIZER.get());
+        this.icon = guiHelper.createDrawableItemStack(new ItemStack(VoltaicMachines.PULVERIZER.get()));
     }
 
     @Override
-    public RecipeType<RecipeHolder<CrushingRecipe>> getRecipeType() {
+    public RecipeType<CrushingRecipe> getRecipeType() {
         return TYPE;
     }
 
@@ -65,16 +65,14 @@ public class CrushingCategory implements IRecipeCategory<RecipeHolder<CrushingRe
     }
 
     @Override
-    public void setRecipe(IRecipeLayoutBuilder builder, RecipeHolder<CrushingRecipe> holder, IFocusGroup focuses) {
-        CrushingRecipe recipe = holder.value();
-        builder.addInputSlot(1, 4).setStandardSlotBackground()
+    public void setRecipe(IRecipeLayoutBuilder builder, CrushingRecipe recipe, IFocusGroup focuses) {
+        builder.addSlot(RecipeIngredientRole.INPUT, 1, 4).setStandardSlotBackground()
                 .addItemStacks(Arrays.asList(recipe.ingredient().getItems()));
-        builder.addOutputSlot(61, 4).setOutputSlotBackground().addItemStack(recipe.result());
+        builder.addSlot(RecipeIngredientRole.OUTPUT, 61, 4).setOutputSlotBackground().addItemStack(recipe.result());
     }
 
     @Override
-    public void draw(RecipeHolder<CrushingRecipe> holder, IRecipeSlotsView slots, GuiGraphics g, double mouseX, double mouseY) {
-        CrushingRecipe recipe = holder.value();
+    public void draw(CrushingRecipe recipe, IRecipeSlotsView slots, GuiGraphics g, double mouseX, double mouseY) {
         int ticks = PulverizerBlockEntity.scaledTime(recipe.time());
         arrows.computeIfAbsent(ticks, t -> guiHelper.createAnimatedRecipeArrow(t)).draw(g, 26, 4);
         var font = Minecraft.getInstance().font;

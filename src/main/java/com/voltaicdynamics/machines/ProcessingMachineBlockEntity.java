@@ -11,8 +11,6 @@ import com.voltaicdynamics.core.sideconfig.TransferType;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -26,13 +24,16 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemStackHandler;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.energy.IEnergyStorage;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.ItemStackHandler;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -150,7 +151,7 @@ public abstract class ProcessingMachineBlockEntity extends VoltaicBlockEntity im
                 // Pipes spread one item type over one slot only, so a stream of iron cannot fill every slot.
                 if (ProcessingMachineBlockEntity.this.inputSlots > 1 && itemHandler.getStackInSlot(slot).isEmpty()) {
                     for (int other = 0; other < ProcessingMachineBlockEntity.this.inputSlots; other++) {
-                        if (other != slot && ItemStack.isSameItemSameComponents(itemHandler.getStackInSlot(other), stack)) {
+                        if (other != slot && ItemStack.isSameItemSameTags(itemHandler.getStackInSlot(other), stack)) {
                             return stack;
                         }
                     }
@@ -371,7 +372,7 @@ public abstract class ProcessingMachineBlockEntity extends VoltaicBlockEntity im
         int max = Math.min(result.getMaxStackSize(), itemHandler.getSlotLimit(outputSlot()));
         ItemStack output = itemHandler.getStackInSlot(outputSlot());
         if (output.isEmpty()) return result.getCount() <= max;
-        if (!ItemStack.isSameItemSameComponents(output, result)) return false;
+        if (!ItemStack.isSameItemSameTags(output, result)) return false;
         return output.getCount() + result.getCount() <= max;
     }
 
@@ -424,6 +425,19 @@ public abstract class ProcessingMachineBlockEntity extends VoltaicBlockEntity im
         return sided.items(side);
     }
 
+    @Override
+    public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> cap, @Nullable Direction side) {
+        if (cap == ForgeCapabilities.ENERGY) {
+            IEnergyStorage h = getEnergyStorage(side);
+            return h != null ? LazyOptional.of(() -> h).cast() : LazyOptional.empty();
+        }
+        if (cap == ForgeCapabilities.ITEM_HANDLER) {
+            IItemHandler h = getItemHandler(side);
+            return h != null ? LazyOptional.of(() -> h).cast() : LazyOptional.empty();
+        }
+        return super.getCapability(cap, side);
+    }
+
     public IItemHandler getMenuItemHandler() {
         return itemHandler;
     }
@@ -461,14 +475,14 @@ public abstract class ProcessingMachineBlockEntity extends VoltaicBlockEntity im
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        tag.put("Inventory", itemHandler.serializeNBT(registries));
-        tag.put("Energy", energyStorage.serializeNBT(registries));
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        tag.put("Inventory", itemHandler.serializeNBT());
+        tag.put("Energy", energyStorage.saveTag());
         tag.putInt("Progress", progress);
         tag.putFloat("Experience", storedExperience);
         tag.put("SideConfig", sideConfig.save());
-        tag.put("Upgrades", upgradeHandler.serializeNBT(registries));
+        tag.put("Upgrades", upgradeHandler.serializeNBT());
         if (progress > 0 && activeBatch > 0) {
             tag.putInt("ActiveBatch", activeBatch);
             if (activeRecipeId != null) tag.putString("ActiveRecipe", activeRecipeId.toString());
@@ -476,29 +490,8 @@ public abstract class ProcessingMachineBlockEntity extends VoltaicBlockEntity im
         if (tier != MachineTier.BASIC) tag.putString("Tier", tier.getSerializedName());
     }
 
-    // The tier travels with the item when the machine is broken.
     @Override
-    protected void applyImplicitComponents(DataComponentInput input) {
-        super.applyImplicitComponents(input);
-        tier = input.getOrDefault(VoltaicMachines.MACHINE_TIER.get(), MachineTier.BASIC);
-        updateMaxReceive();
-    }
-
-    @Override
-    protected void collectImplicitComponents(DataComponentMap.Builder builder) {
-        super.collectImplicitComponents(builder);
-        if (tier != MachineTier.BASIC) builder.set(VoltaicMachines.MACHINE_TIER.get(), tier);
-    }
-
-    @Override
-    public void removeComponentsFromTag(CompoundTag tag) {
-        super.removeComponentsFromTag(tag);
-        tag.remove("Tier");
-    }
-
-    /** Clients get the tier for the GUI badge and Jade. */
-    @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+    public CompoundTag getUpdateTag() {
         CompoundTag tag = new CompoundTag();
         if (tier != MachineTier.BASIC) tag.putString("Tier", tier.getSerializedName());
         return tag;
@@ -511,14 +504,14 @@ public abstract class ProcessingMachineBlockEntity extends VoltaicBlockEntity im
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        if (tag.contains("Inventory")) itemHandler.deserializeNBT(registries, tag.getCompound("Inventory"));
-        if (tag.contains("Energy")) energyStorage.deserializeNBT(registries, tag.getCompound("Energy"));
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        if (tag.contains("Inventory")) itemHandler.deserializeNBT(tag.getCompound("Inventory"));
+        if (tag.contains("Energy")) energyStorage.loadTag(tag.getCompound("Energy"));
         progress = tag.getInt("Progress");
         storedExperience = tag.getFloat("Experience");
         if (tag.contains("SideConfig")) sideConfig.load(tag.getCompound("SideConfig"));
-        if (tag.contains("Upgrades")) upgradeHandler.deserializeNBT(registries, tag.getCompound("Upgrades"));
+        if (tag.contains("Upgrades")) upgradeHandler.deserializeNBT(tag.getCompound("Upgrades"));
         activeBatch = tag.getInt("ActiveBatch");
         activeRecipeId = tag.contains("ActiveRecipe") ? ResourceLocation.tryParse(tag.getString("ActiveRecipe")) : null;
         tier = tag.contains("Tier") ? MachineTier.byName(tag.getString("Tier")) : MachineTier.BASIC;

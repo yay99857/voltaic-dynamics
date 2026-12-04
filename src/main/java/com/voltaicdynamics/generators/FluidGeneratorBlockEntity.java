@@ -12,7 +12,6 @@ import com.voltaicdynamics.core.sideconfig.SidedHandlers;
 import com.voltaicdynamics.core.sideconfig.TransferType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Containers;
@@ -25,13 +24,17 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemStackHandler;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.energy.IEnergyStorage;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidUtil;
+import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.fluids.capability.templates.FluidTank;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.ItemStackHandler;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -178,6 +181,23 @@ public class FluidGeneratorBlockEntity extends VoltaicBlockEntity implements Men
         return sided.items(side);
     }
 
+    @Override
+    public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> cap, @Nullable Direction side) {
+        if (cap == ForgeCapabilities.ENERGY) {
+            IEnergyStorage h = getEnergyStorage(side);
+            return h != null ? LazyOptional.of(() -> h).cast() : LazyOptional.empty();
+        }
+        if (cap == ForgeCapabilities.FLUID_HANDLER) {
+            IFluidHandler h = getFluidHandler(side);
+            return h != null ? LazyOptional.of(() -> h).cast() : LazyOptional.empty();
+        }
+        if (cap == ForgeCapabilities.ITEM_HANDLER) {
+            IItemHandler h = getItemHandler(side);
+            return h != null ? LazyOptional.of(() -> h).cast() : LazyOptional.empty();
+        }
+        return super.getCapability(cap, side);
+    }
+
     public IItemHandler getMenuItemHandler() {
         return itemHandler;
     }
@@ -232,22 +252,22 @@ public class FluidGeneratorBlockEntity extends VoltaicBlockEntity implements Men
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        tag.put("Inventory", itemHandler.serializeNBT(registries));
-        tag.put("Energy", energyStorage.serializeNBT(registries));
-        tag.put("Tank", tank.writeToNBT(registries, new CompoundTag()));
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        tag.put("Inventory", itemHandler.serializeNBT());
+        tag.put("Energy", energyStorage.saveTag());
+        tag.put("Tank", tank.writeToNBT(new CompoundTag()));
         tag.putInt("Credit", credit);
         tag.putInt("LastRate", lastRate);
         tag.put("SideConfig", sideConfig.save());
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        if (tag.contains("Inventory")) itemHandler.deserializeNBT(registries, tag.getCompound("Inventory"));
-        if (tag.contains("Energy")) energyStorage.deserializeNBT(registries, tag.getCompound("Energy"));
-        if (tag.contains("Tank")) tank.readFromNBT(registries, tag.getCompound("Tank"));
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        if (tag.contains("Inventory")) itemHandler.deserializeNBT(tag.getCompound("Inventory"));
+        if (tag.contains("Energy")) energyStorage.loadTag(tag.getCompound("Energy"));
+        if (tag.contains("Tank")) tank.readFromNBT(tag.getCompound("Tank"));
         credit = tag.getInt("Credit");
         if (tag.contains("LastRate")) lastRate = Math.max(1, tag.getInt("LastRate"));
         if (tag.contains("SideConfig")) sideConfig.load(tag.getCompound("SideConfig"));

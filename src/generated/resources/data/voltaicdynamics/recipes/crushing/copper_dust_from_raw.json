@@ -1,0 +1,28 @@
+{
+  "type": "forge:conditional",
+  "recipes": [
+    {
+      "conditions": [
+        {
+          "type": "forge:not",
+          "value": {
+            "type": "forge:tag_empty",
+            "tag": "forge:raw_materials/copper"
+          }
+        }
+      ],
+      "recipe": {
+        "type": "voltaicdynamics:crushing",
+        "bonus_chance": 0.5,
+        "experience": 0.1,
+        "ingredient": {
+          "tag": "forge:raw_materials/copper"
+        },
+        "result": {
+          "item": "voltaicdynamics:copper_dust"
+        },
+        "time": 100
+      }
+    }
+  ]
+}

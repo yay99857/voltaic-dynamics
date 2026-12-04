@@ -10,7 +10,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidStack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -42,7 +42,7 @@ public class FluidTankScreen extends MachineScreen<FluidTankMenu> {
             List<Component> lines = new ArrayList<>();
             lines.add(fluid.isEmpty() || menu.getAmount() == 0
                     ? Component.translatable("tooltip.voltaicdynamics.fluid_tank.empty")
-                    : fluid.getHoverName().copy().withStyle(ChatFormatting.AQUA));
+                    : fluid.getDisplayName().copy().withStyle(ChatFormatting.AQUA));
             lines.add(menu.isCreative()
                     ? Component.translatable("tooltip.voltaicdynamics.gui.fluid_infinite").withStyle(ChatFormatting.GRAY)
                     : Component.translatable("tooltip.voltaicdynamics.gui.fluid",

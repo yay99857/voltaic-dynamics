@@ -2,13 +2,11 @@ package com.voltaicdynamics.power;
 
 import com.voltaicdynamics.VoltaicConfig;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -27,24 +25,20 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.neoforge.capabilities.Capabilities;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
 public class VoltaicCableBlock extends BaseEntityBlock {
-    public static final MapCodec<VoltaicCableBlock> CODEC = simpleCodec(VoltaicCableBlock::new);
-
     public static final BooleanProperty NORTH = BlockStateProperties.NORTH;
     public static final BooleanProperty SOUTH = BlockStateProperties.SOUTH;
     public static final BooleanProperty EAST = BlockStateProperties.EAST;
     public static final BooleanProperty WEST = BlockStateProperties.WEST;
     public static final BooleanProperty UP = BlockStateProperties.UP;
     public static final BooleanProperty DOWN = BlockStateProperties.DOWN;
-    /** Energy is flowing through the network: the blue channel glows (set by {@link CableNetwork}). */
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
 
-    // Voxel shapes (center core + 6 directional arms)
     private static final VoxelShape CORE_SHAPE = Block.box(5.0, 5.0, 5.0, 11.0, 11.0, 11.0);
     private static final VoxelShape NORTH_SHAPE = Block.box(5.0, 5.0, 0.0, 11.0, 11.0, 5.0);
     private static final VoxelShape SOUTH_SHAPE = Block.box(5.0, 5.0, 11.0, 11.0, 11.0, 16.0);
@@ -53,7 +47,6 @@ public class VoltaicCableBlock extends BaseEntityBlock {
     private static final VoxelShape DOWN_SHAPE = Block.box(5.0, 0.0, 5.0, 11.0, 5.0, 11.0);
     private static final VoxelShape UP_SHAPE = Block.box(5.0, 11.0, 5.0, 11.0, 16.0, 11.0);
 
-    // Indexed by a bitmask of connected directions (Direction.ordinal()), built once.
     private static final VoxelShape[] SHAPES = new VoxelShape[64];
 
     static {
@@ -80,17 +73,12 @@ public class VoltaicCableBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
-    }
-
-    @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(NORTH, SOUTH, EAST, WEST, UP, DOWN, POWERED);
     }
 
     @Override
-    protected RenderShape getRenderShape(BlockState state) {
+    public RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;
     }
 
@@ -101,11 +89,9 @@ public class VoltaicCableBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock, BlockPos neighborPos, boolean movedByPiston) {
+    public void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock, BlockPos neighborPos, boolean movedByPiston) {
         super.neighborChanged(state, level, pos, neighborBlock, neighborPos, movedByPiston);
         if (level instanceof ServerLevel serverLevel) {
-            // A capability can appear without a shape update (a machine's face switched on in its GUI), so the
-            // arm has to be re-evaluated here too.
             Direction dir = Direction.fromDelta(neighborPos.getX() - pos.getX(),
                     neighborPos.getY() - pos.getY(), neighborPos.getZ() - pos.getZ());
             if (dir != null) {
@@ -129,7 +115,6 @@ public class VoltaicCableBlock extends BaseEntityBlock {
         };
     }
 
-    /** Returns {@code state} with the arm pointing at {@code direction} connected or not. */
     public static BlockState setConnected(BlockState state, Direction direction, boolean connects) {
         return switch (direction) {
             case NORTH -> state.setValue(NORTH, connects);
@@ -144,17 +129,13 @@ public class VoltaicCableBlock extends BaseEntityBlock {
     public static boolean canConnectTo(LevelAccessor level, BlockPos pos, Direction direction) {
         BlockPos neighborPos = pos.relative(direction);
         BlockState neighborState = level.getBlockState(neighborPos);
-
-        // Connect to another cable
         if (neighborState.getBlock() instanceof VoltaicCableBlock) {
             return true;
         }
-
-        // Connect to any machine or energy block that supports Forge Energy capability
         if (level instanceof Level fullLevel) {
-            return fullLevel.getCapability(Capabilities.EnergyStorage.BLOCK, neighborPos, direction.getOpposite()) != null;
+            BlockEntity be = fullLevel.getBlockEntity(neighborPos);
+            return be != null && be.getCapability(ForgeCapabilities.ENERGY, direction.getOpposite()).isPresent();
         }
-
         return false;
     }
 
@@ -163,7 +144,6 @@ public class VoltaicCableBlock extends BaseEntityBlock {
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         Level level = context.getLevel();
         BlockPos pos = context.getClickedPos();
-
         return this.defaultBlockState()
                 .setValue(NORTH, canConnectTo(level, pos, Direction.NORTH))
                 .setValue(SOUTH, canConnectTo(level, pos, Direction.SOUTH))
@@ -174,12 +154,12 @@ public class VoltaicCableBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+    public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
         return setConnected(state, direction, canConnectTo(level, pos, direction));
     }
 
     @Override
-    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         int mask = 0;
         for (Direction direction : Direction.values()) {
             if (isConnected(state, direction)) mask |= 1 << direction.ordinal();
@@ -188,7 +168,7 @@ public class VoltaicCableBlock extends BaseEntityBlock {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
+    public void appendHoverText(ItemStack stack, @Nullable BlockGetter level, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
         tooltipComponents.add(Component.translatable("tooltip.voltaicdynamics.voltaic_cable.desc1",
                 String.format("%,d", VoltaicConfig.get(VoltaicConfig.CABLE_TRANSFER))).withStyle(ChatFormatting.AQUA));
         tooltipComponents.add(Component.translatable("tooltip.voltaicdynamics.voltaic_cable.desc2").withStyle(ChatFormatting.GRAY));

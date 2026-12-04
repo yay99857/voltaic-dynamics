@@ -3,7 +3,7 @@ package com.voltaicdynamics.generators;
 import com.voltaicdynamics.core.menu.MachineMenu;
 import com.voltaicdynamics.core.menu.SyncedInt;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.*;
@@ -21,8 +21,8 @@ public class CombustionGeneratorMenu extends MachineMenu {
     private final SyncedInt maxBurnTime;
     private final SyncedInt rate;
 
-    // Client-side constructor (invoked via IMenuTypeExtension)
-    public CombustionGeneratorMenu(int containerId, Inventory inv, RegistryFriendlyByteBuf extraData) {
+    // Client-side constructor (invoked via IForgeMenuType)
+    public CombustionGeneratorMenu(int containerId, Inventory inv, FriendlyByteBuf extraData) {
         this(containerId, inv, inv.player.level().getBlockEntity(extraData.readBlockPos()));
     }
 

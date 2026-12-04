@@ -1,5 +1,7 @@
 package com.voltaicdynamics.gametest;
 
+import static com.voltaicdynamics.gametest.GameTestSupport.*;
+
 import com.voltaicdynamics.VoltaicDynamics;
 import com.voltaicdynamics.core.blockentity.DeferredSaves;
 import com.voltaicdynamics.core.sideconfig.IoMode;
@@ -28,8 +30,8 @@ import net.minecraft.world.level.block.ComparatorBlock;
 import net.minecraft.world.level.block.entity.ComparatorBlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import net.minecraft.core.Direction;
 import java.util.HashMap;
 import java.util.List;
@@ -64,7 +66,7 @@ public class CoreGameTests {
     public static void saveChangesIsDeferredToEndOfTick(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, VoltaicPower.BASIC_ACCUMULATOR.get());
-        AccumulatorBlockEntity cell = helper.getBlockEntity(pos);
+        AccumulatorBlockEntity cell = be(helper, pos);
         DeferredSaves.flush();
         LevelChunk chunk = helper.getLevel().getChunkAt(helper.absolutePos(pos));
         chunk.setUnsaved(false);
@@ -86,13 +88,13 @@ public class CoreGameTests {
         helper.setBlock(cellPos, VoltaicPower.BASIC_ACCUMULATOR.get());
         helper.setBlock(comparatorPos.below(), Blocks.STONE); // a comparator needs a block under it
         helper.setBlock(comparatorPos, Blocks.COMPARATOR.defaultBlockState().setValue(ComparatorBlock.FACING, Direction.WEST));
-        AccumulatorBlockEntity cell = helper.getBlockEntity(cellPos);
+        AccumulatorBlockEntity cell = be(helper, cellPos);
         for (int i = 0; i < 1_000 && cell.getEnergyStored() < cell.getEnergyCapacity(); i++) {
             storageOf(cell).receiveEnergy(Integer.MAX_VALUE, false);
         }
         helper.succeedWhen(() -> {
-            ComparatorBlockEntity comparator = helper.getBlockEntity(comparatorPos);
-            helper.assertValueEqual(comparator.getOutputSignal(), cell.getComparatorSignal(), "comparator output");
+            ComparatorBlockEntity comparator = be(helper, comparatorPos);
+            assertEq(helper, comparator.getOutputSignal(), cell.getComparatorSignal(), "comparator output");
             helper.assertTrue(comparator.getOutputSignal() > 0, "comparator output is 0");
         });
     }
@@ -105,10 +107,10 @@ public class CoreGameTests {
     public static void menuSyncsFullIntValues(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, VoltaicPower.BASIC_ACCUMULATOR.get());
-        AccumulatorBlockEntity cell = helper.getBlockEntity(pos);
+        AccumulatorBlockEntity cell = be(helper, pos);
         storageOf(cell).setEnergy(123_456);
 
-        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Player player = helper.makeMockPlayer();
         AccumulatorMenu menu = new AccumulatorMenu(0, player.getInventory(), cell);
         int[][] initial = new int[1][];
         Map<Integer, Integer> changes = new HashMap<>();
@@ -134,8 +136,8 @@ public class CoreGameTests {
 
         // Side configuration comes first (one value per transfer type), then energy and capacity.
         int energyId = 2 * TransferType.values().length;
-        helper.assertValueEqual(decode(initial[0][energyId], initial[0][energyId + 1]), 123_456, "synced energy");
-        helper.assertValueEqual(decode(initial[0][energyId + 2], initial[0][energyId + 3]), cell.getEnergyCapacity(),
+        assertEq(helper, decode(initial[0][energyId], initial[0][energyId + 1]), 123_456, "synced energy");
+        assertEq(helper, decode(initial[0][energyId + 2], initial[0][energyId + 3]), cell.getEnergyCapacity(),
                 "synced capacity");
 
         menu.broadcastChanges();
@@ -143,8 +145,8 @@ public class CoreGameTests {
 
         storageOf(cell).setEnergy(65_000); // 0x1E240 -> 0xFDE8: both halves change
         menu.broadcastChanges();
-        helper.assertValueEqual(changes.keySet(), Set.of(energyId, energyId + 1), "data slots sent after an energy change");
-        helper.assertValueEqual(decode(changes.get(energyId), changes.get(energyId + 1)), 65_000, "synced energy after change");
+        assertEq(helper, changes.keySet(), Set.of(energyId, energyId + 1), "data slots sent after an energy change");
+        assertEq(helper, decode(changes.get(energyId), changes.get(energyId + 1)), 65_000, "synced energy after change");
         helper.succeed();
     }
 
@@ -158,7 +160,7 @@ public class CoreGameTests {
     public static void sideConfigControlsFaces(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, VoltaicMachines.ELECTRIC_FURNACE.get());
-        ElectricFurnaceBlockEntity furnace = helper.getBlockEntity(pos);
+        ElectricFurnaceBlockEntity furnace = be(helper, pos);
         Direction facing = furnace.getFacing();
         Direction back = facing.getOpposite();
         helper.assertTrue(furnace.getItemHandler(back) != null, "back face has no items by default");
@@ -173,7 +175,7 @@ public class CoreGameTests {
         furnace.getSideConfig().set(TransferType.ITEM, RelativeSide.TOP, IoMode.INPUT);
         furnace.onSideConfigChanged();
         furnace.getMenuItemHandler().insertItem(ElectricFurnaceBlockEntity.SLOT_INPUT, new ItemStack(Items.RAW_IRON), false);
-        ((net.neoforged.neoforge.items.ItemStackHandler) furnace.getMenuItemHandler())
+        ((net.minecraftforge.items.ItemStackHandler) furnace.getMenuItemHandler())
                 .setStackInSlot(ElectricFurnaceBlockEntity.SLOT_OUTPUT, new ItemStack(Items.IRON_INGOT));
         helper.assertTrue(furnace.getItemHandler(Direction.UP).extractItem(ElectricFurnaceBlockEntity.SLOT_OUTPUT, 1, true).isEmpty(),
                 "input-only face gave items out");
@@ -186,20 +188,20 @@ public class CoreGameTests {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, VoltaicMachines.ELECTRIC_FURNACE.get());
         helper.setBlock(pos.above(), Blocks.CHEST);
-        ElectricFurnaceBlockEntity furnace = helper.getBlockEntity(pos);
-        ((net.neoforged.neoforge.items.ItemStackHandler) furnace.getMenuItemHandler())
+        ElectricFurnaceBlockEntity furnace = be(helper, pos);
+        ((net.minecraftforge.items.ItemStackHandler) furnace.getMenuItemHandler())
                 .setStackInSlot(ElectricFurnaceBlockEntity.SLOT_OUTPUT, new ItemStack(Items.IRON_INGOT, 10));
         furnace.getSideConfig().set(TransferType.ITEM, RelativeSide.TOP, IoMode.OUTPUT);
         furnace.getSideConfig().setEject(TransferType.ITEM, true);
         furnace.onSideConfigChanged();
         helper.succeedWhen(() -> {
-            var chest = helper.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,
-                    helper.absolutePos(pos.above()), null);
+            var chest = helper.getLevel().getBlockEntity(helper.absolutePos(pos.above()))
+                    .getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER, null).orElseThrow(IllegalStateException::new);
             int count = 0;
             for (int i = 0; i < chest.getSlots(); i++) {
                 if (chest.getStackInSlot(i).is(Items.IRON_INGOT)) count += chest.getStackInSlot(i).getCount();
             }
-            helper.assertValueEqual(count, 10, "ingots ejected into the chest");
+            assertEq(helper, count, 10, "ingots ejected into the chest");
         });
     }
 }

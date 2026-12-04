@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "C": {
+      "tag": "forge:ingots/copper"
+    },
+    "R": {
+      "tag": "forge:dusts/redstone"
+    },
+    "V": {
+      "tag": "forge:ingots/voltaic"
+    }
+  },
+  "pattern": [
+    " R ",
+    "CVC",
+    " R "
+  ],
+  "result": {
+    "item": "voltaicdynamics:pocket_accumulator"
+  },
+  "show_notification": true
+}

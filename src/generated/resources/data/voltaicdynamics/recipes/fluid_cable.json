@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "B": {
+      "item": "minecraft:bucket"
+    },
+    "G": {
+      "tag": "forge:glass_panes"
+    },
+    "I": {
+      "tag": "forge:ingots/copper"
+    },
+    "V": {
+      "tag": "forge:ingots/voltaic"
+    }
+  },
+  "pattern": [
+    "IGI",
+    "VBV",
+    "IGI"
+  ],
+  "result": {
+    "count": 8,
+    "item": "voltaicdynamics:fluid_cable"
+  },
+  "show_notification": true
+}

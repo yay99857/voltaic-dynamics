@@ -3,26 +3,27 @@ package com.voltaicdynamics.logistics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.capabilities.BlockCapability;
-import net.neoforged.neoforge.capabilities.Capabilities;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
 
 /** Item cables and fluid cables share all network code; only the capability differs. */
 public enum LogisticsKind {
-    ITEM(Capabilities.ItemHandler.BLOCK),
-    FLUID(Capabilities.FluidHandler.BLOCK);
+    ITEM(ForgeCapabilities.ITEM_HANDLER),
+    FLUID(ForgeCapabilities.FLUID_HANDLER);
 
-    private final BlockCapability<?, Direction> capability;
+    private final Capability<?> capability;
 
-    LogisticsKind(BlockCapability<?, Direction> capability) {
+    LogisticsKind(Capability<?> capability) {
         this.capability = capability;
     }
 
-    public BlockCapability<?, Direction> capability() {
+    public Capability<?> capability() {
         return capability;
     }
 
-    /** True when the block at {@code target} exposes this kind's capability on the face looking back at us. */
     public boolean hasTarget(Level level, BlockPos target, Direction faceTowardsCable) {
-        return level.getCapability(capability, target, faceTowardsCable) != null;
+        BlockEntity be = level.getBlockEntity(target);
+        return be != null && be.getCapability(capability, faceTowardsCable).isPresent();
     }
 }

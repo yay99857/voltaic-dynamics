@@ -37,7 +37,7 @@ import java.util.List;
  */
 public class SideConfigPanel {
     private static final ResourceLocation ICONS =
-            ResourceLocation.fromNamespaceAndPath(VoltaicDynamics.MOD_ID, "textures/gui/side_config.png");
+            new ResourceLocation(VoltaicDynamics.MOD_ID, "textures/gui/side_config.png");
 
     private static final int TAB_SIZE = 22;
     private static final int WIDTH = 86;
@@ -182,7 +182,8 @@ public class SideConfigPanel {
             if (!inside(mouseX, mouseY, faceX(side), faceY(side), FACE, FACE)) continue;
             IoMode mode = SideConfig.unpackMode(bits, side);
             List<Component> lines = new ArrayList<>();
-            lines.add(side.label(!machine.hasFront()).copy().append(": ").append(mode.label().copy().withColor(mode.color() & 0xFFFFFF | 0x404040)));
+            int col = mode.color() & 0xFFFFFF | 0x404040;
+            lines.add(side.label(!machine.hasFront()).copy().append(": ").append(mode.label().copy().withStyle(s -> s.withColor(col))));
             BlockState neighbor = neighborState(side);
             if (neighbor != null && !neighbor.isAir()) {
                 lines.add(neighbor.getBlock().getName().withStyle(ChatFormatting.GRAY));

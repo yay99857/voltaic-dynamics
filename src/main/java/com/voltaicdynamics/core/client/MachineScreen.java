@@ -142,6 +142,7 @@ public abstract class MachineScreen<M extends MachineMenu> extends AbstractConta
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        renderBackground(guiGraphics);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         if (sidePanel != null) {
             sidePanel.render(guiGraphics, font, mouseX, mouseY);

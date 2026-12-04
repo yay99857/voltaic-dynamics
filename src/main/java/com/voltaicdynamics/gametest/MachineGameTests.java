@@ -1,5 +1,7 @@
 package com.voltaicdynamics.gametest;
 
+import static com.voltaicdynamics.gametest.GameTestSupport.*;
+
 import com.voltaicdynamics.VoltaicConfig;
 import com.voltaicdynamics.VoltaicDynamics;
 import com.voltaicdynamics.core.VoltaicCore;
@@ -16,11 +18,10 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.item.crafting.SingleRecipeInput;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import net.minecraft.core.Direction;
 import java.util.List;
 
@@ -39,11 +40,11 @@ public class MachineGameTests {
     public static void electricFurnaceSmelts(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, VoltaicMachines.ELECTRIC_FURNACE.get());
-        ElectricFurnaceBlockEntity furnace = helper.getBlockEntity(pos);
+        ElectricFurnaceBlockEntity furnace = be(helper, pos);
         furnace.getItemHandler(null).insertItem(ElectricFurnaceBlockEntity.SLOT_INPUT, new ItemStack(Items.RAW_IRON, 2), false);
 
         helper.runAfterDelay(10, () -> {
-            helper.assertValueEqual(furnace.getProgress(), 0, "progress without energy");
+            assertEq(helper, furnace.getProgress(), 0, "progress without energy");
             int perItem = VoltaicConfig.get(VoltaicConfig.FURNACE_ENERGY_PER_TICK) * VoltaicConfig.get(VoltaicConfig.FURNACE_TICKS_PER_ITEM);
             ((VoltaicEnergyStorage) furnace.getEnergyStorage(null)).setEnergy(perItem * 2);
             helper.succeedWhen(() -> {
@@ -58,7 +59,7 @@ public class MachineGameTests {
     public static void electricFurnaceRecipeCacheFollowsInputs(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, VoltaicMachines.ELECTRIC_FURNACE.get());
-        ElectricFurnaceBlockEntity furnace = helper.getBlockEntity(pos);
+        ElectricFurnaceBlockEntity furnace = be(helper, pos);
         var items = furnace.getMenuItemHandler();
         items.insertItem(ElectricFurnaceBlockEntity.SLOT_INPUT, new ItemStack(Items.RAW_IRON), false);
         power(furnace, 1_000_000);
@@ -68,7 +69,7 @@ public class MachineGameTests {
             items.getStackInSlot(ElectricFurnaceBlockEntity.SLOT_INPUT).shrink(1);
             helper.runAfterDelay(ElectricFurnaceBlockEntity.ticksPerItem() + 10, () -> {
                 helper.assertTrue(items.getStackInSlot(ElectricFurnaceBlockEntity.SLOT_OUTPUT).isEmpty(), "smelted an item that was removed");
-                helper.assertValueEqual(furnace.getProgress(), 0, "progress with no input");
+                assertEq(helper, furnace.getProgress(), 0, "progress with no input");
                 // A new, different input is picked up again.
                 items.insertItem(ElectricFurnaceBlockEntity.SLOT_INPUT, new ItemStack(Items.RAW_GOLD), false);
                 helper.succeedWhen(() -> helper.assertTrue(
@@ -81,11 +82,10 @@ public class MachineGameTests {
     @GameTest(template = EMPTY)
     public static void galvanicAlloyOnlyFromTheAlloySmelter(GameTestHelper helper) {
         var registries = helper.getLevel().registryAccess();
-        for (var holder : helper.getLevel().getRecipeManager().getRecipes()) {
-            var recipe = holder.value();
+        for (var recipe : helper.getLevel().getRecipeManager().getRecipes()) {
             if (!recipe.getResultItem(registries).is(VoltaicCore.GALVANIC_ALLOY.get())) continue;
             helper.assertTrue(recipe.getType() == com.voltaicdynamics.machines.recipe.ModRecipes.ALLOYING.get(),
-                    holder.id() + " makes Galvanic Alloy outside the Alloy Smelter");
+                    recipe.getId() + " makes Galvanic Alloy outside the Alloy Smelter");
         }
         helper.assertTrue(net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(
                 VoltaicDynamics.id("galvanic_dust")).isEmpty(), "Galvanic Dust still exists");
@@ -96,24 +96,21 @@ public class MachineGameTests {
     @GameTest(template = EMPTY)
     public static void noDuplicateAlloyRecipes(GameTestHelper helper) {
         var recipes = helper.getLevel().getRecipeManager();
-        helper.assertTrue(recipes.byKey(ResourceLocation.fromNamespaceAndPath(VoltaicDynamics.MOD_ID, "voltaic_ingot")).isEmpty(),
+        helper.assertTrue(recipes.byKey(new ResourceLocation(VoltaicDynamics.MOD_ID, "voltaic_ingot")).isEmpty(),
                 "shapeless voltaic_ingot recipe still exists");
-        helper.assertTrue(recipes.byKey(ResourceLocation.fromNamespaceAndPath(VoltaicDynamics.MOD_ID, "galvanic_alloy")).isEmpty(),
+        helper.assertTrue(recipes.byKey(new ResourceLocation(VoltaicDynamics.MOD_ID, "galvanic_alloy")).isEmpty(),
                 "shapeless galvanic_alloy recipe still exists");
 
-        // Voltaic Dust: from iron + copper dust (2), and from ingots (1) so the first Voltaic Ingots can be made
-        // before any machine exists.
         var registries = helper.getLevel().registryAccess();
-        CraftingInput ingots = CraftingInput.of(3, 1, List.of(
-                new ItemStack(Items.IRON_INGOT), new ItemStack(Items.COPPER_INGOT), new ItemStack(Items.REDSTONE)));
+        var ingots = crafting(new ItemStack(Items.IRON_INGOT), new ItemStack(Items.COPPER_INGOT), new ItemStack(Items.REDSTONE));
         helper.assertTrue(recipes.getRecipesFor(RecipeType.CRAFTING, ingots, helper.getLevel()).stream()
-                        .anyMatch(r -> r.value().getResultItem(registries).is(VoltaicCore.VOLTAIC_DUST.get())),
+                        .anyMatch(r -> r.getResultItem(registries).is(VoltaicCore.VOLTAIC_DUST.get())),
                 "no voltaic dust from ingots: nothing to start with");
-        CraftingInput dusts = CraftingInput.of(3, 1, List.of(new ItemStack(VoltaicCore.IRON_DUST.get()),
-                new ItemStack(VoltaicCore.COPPER_DUST.get()), new ItemStack(Items.REDSTONE)));
+        var dusts = crafting(new ItemStack(VoltaicCore.IRON_DUST.get()), new ItemStack(VoltaicCore.COPPER_DUST.get()),
+                new ItemStack(Items.REDSTONE));
         helper.assertTrue(recipes.getRecipesFor(RecipeType.CRAFTING, dusts, helper.getLevel()).stream()
-                        .anyMatch(r -> r.value().getResultItem(registries).getCount() == 2
-                                && r.value().getResultItem(registries).is(VoltaicCore.VOLTAIC_DUST.get())),
+                        .anyMatch(r -> r.getResultItem(registries).getCount() == 2
+                                && r.getResultItem(registries).is(VoltaicCore.VOLTAIC_DUST.get())),
                 "iron dust + copper dust + redstone does not make 2 voltaic dust");
         helper.succeed();
     }
@@ -123,7 +120,7 @@ public class MachineGameTests {
     public static void alloySmelterMakesVoltaicIngots(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, VoltaicMachines.ALLOY_SMELTER.get());
-        AlloySmelterBlockEntity smelter = helper.getBlockEntity(pos);
+        AlloySmelterBlockEntity smelter = be(helper, pos);
         var items = smelter.getItemHandler(null);
         // Any slot order works.
         items.insertItem(0, new ItemStack(Items.REDSTONE), false);
@@ -143,7 +140,7 @@ public class MachineGameTests {
     public static void alloySmelterSpreadsPipeInput(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, VoltaicMachines.ALLOY_SMELTER.get());
-        AlloySmelterBlockEntity smelter = helper.getBlockEntity(pos);
+        AlloySmelterBlockEntity smelter = be(helper, pos);
         var items = smelter.getItemHandler(Direction.UP);
         helper.assertTrue(items.insertItem(0, new ItemStack(Items.IRON_INGOT, 8), false).isEmpty(), "iron refused");
         helper.assertTrue(!items.insertItem(1, new ItemStack(Items.IRON_INGOT, 8), false).isEmpty(), "iron went into a second slot");
@@ -157,9 +154,9 @@ public class MachineGameTests {
     @GameTest(template = EMPTY)
     public static void alloySmelterHasNoBootstrapLoop(GameTestHelper helper) {
         var recipe = helper.getLevel().getRecipeManager()
-                .byKey(ResourceLocation.fromNamespaceAndPath(VoltaicDynamics.MOD_ID, "alloy_smelter"));
+                .byKey(new ResourceLocation(VoltaicDynamics.MOD_ID, "alloy_smelter"));
         helper.assertTrue(recipe.isPresent(), "alloy_smelter recipe missing");
-        for (var ingredient : recipe.get().value().getIngredients()) {
+        for (var ingredient : recipe.get().getIngredients()) {
             helper.assertTrue(!ingredient.test(new ItemStack(VoltaicCore.GALVANIC_ALLOY.get())), "recipe needs Galvanic Alloy");
         }
         helper.succeed();
@@ -170,7 +167,7 @@ public class MachineGameTests {
     public static void pulverizerCrushesOre(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, VoltaicMachines.PULVERIZER.get());
-        PulverizerBlockEntity pulverizer = helper.getBlockEntity(pos);
+        PulverizerBlockEntity pulverizer = be(helper, pos);
         var items = pulverizer.getItemHandler(null);
         items.insertItem(PulverizerBlockEntity.SLOT_INPUT, new ItemStack(Items.IRON_ORE), false);
         power(pulverizer, 100_000);
@@ -186,7 +183,7 @@ public class MachineGameTests {
     public static void pulverizerBonusOnRawMetal(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, VoltaicMachines.PULVERIZER.get());
-        PulverizerBlockEntity pulverizer = helper.getBlockEntity(pos);
+        PulverizerBlockEntity pulverizer = be(helper, pos);
         var items = pulverizer.getItemHandler(null);
         items.insertItem(PulverizerBlockEntity.SLOT_INPUT, new ItemStack(Items.RAW_COPPER, 8), false);
         power(pulverizer, 1_000_000);
@@ -206,8 +203,8 @@ public class MachineGameTests {
         for (var pair : List.of(List.of(VoltaicCore.IRON_DUST.get(), Items.IRON_INGOT),
                 List.of(VoltaicCore.COPPER_DUST.get(), Items.COPPER_INGOT),
                 List.of(VoltaicCore.GOLD_DUST.get(), Items.GOLD_INGOT))) {
-            var result = recipes.getRecipeFor(RecipeType.SMELTING, new SingleRecipeInput(new ItemStack(pair.get(0))), helper.getLevel())
-                    .map(r -> r.value().getResultItem(registries));
+            var result = recipes.getRecipeFor(RecipeType.SMELTING, new SimpleContainer(new ItemStack(pair.get(0))), helper.getLevel())
+                    .map(r -> r.getResultItem(registries));
             helper.assertTrue(result.isPresent() && result.get().is(pair.get(1)), pair.get(0) + " does not smelt into " + pair.get(1));
         }
         helper.succeed();
@@ -218,7 +215,7 @@ public class MachineGameTests {
     public static void pulverizerHasNoBootstrapLoop(GameTestHelper helper) {
         var recipe = helper.getLevel().getRecipeManager().byKey(VoltaicDynamics.id("pulverizer"));
         helper.assertTrue(recipe.isPresent(), "pulverizer recipe missing");
-        for (var ingredient : recipe.get().value().getIngredients()) {
+        for (var ingredient : recipe.get().getIngredients()) {
             helper.assertTrue(!ingredient.test(new ItemStack(VoltaicCore.VOLTAIC_INGOT.get())), "recipe needs a Voltaic Ingot");
             helper.assertTrue(!ingredient.test(new ItemStack(VoltaicCore.GALVANIC_ALLOY.get())), "recipe needs Galvanic Alloy");
         }
@@ -230,18 +227,18 @@ public class MachineGameTests {
     public static void upgradesChangeSpeedAndEnergy(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, VoltaicMachines.ELECTRIC_FURNACE.get());
-        ElectricFurnaceBlockEntity furnace = helper.getBlockEntity(pos);
+        ElectricFurnaceBlockEntity furnace = be(helper, pos);
         int baseTicks = furnace.getMaxProgress();
         int baseEnergy = furnace.currentEnergyPerTick();
 
         furnace.getUpgradeHandler().insertItem(0, new ItemStack(VoltaicMachines.SPEED_UPGRADE.get(), 4), false);
-        helper.assertValueEqual(furnace.getMaxProgress(), Math.round(baseTicks / 3.0F), "ticks with 4 speed upgrades");
-        helper.assertValueEqual(furnace.currentEnergyPerTick(), baseEnergy * 3, "FE/t with 4 speed upgrades");
+        assertEq(helper, furnace.getMaxProgress(), Math.round(baseTicks / 3.0F), "ticks with 4 speed upgrades");
+        assertEq(helper, furnace.currentEnergyPerTick(), baseEnergy * 3, "FE/t with 4 speed upgrades");
 
         furnace.getUpgradeHandler().extractItem(0, 4, false);
         furnace.getUpgradeHandler().insertItem(1, new ItemStack(VoltaicMachines.EFFICIENCY_UPGRADE.get(), 4), false);
-        helper.assertValueEqual(furnace.getMaxProgress(), baseTicks, "ticks with efficiency upgrades only");
-        helper.assertValueEqual(furnace.currentEnergyPerTick(), Math.round(baseEnergy * 0.4F), "FE/t with 4 efficiency upgrades");
+        assertEq(helper, furnace.getMaxProgress(), baseTicks, "ticks with efficiency upgrades only");
+        assertEq(helper, furnace.currentEnergyPerTick(), Math.round(baseEnergy * 0.4F), "FE/t with 4 efficiency upgrades");
 
         helper.assertTrue(furnace.getUpgradeHandler().insertItem(0, new ItemStack(Items.IRON_INGOT), true).getCount() == 1,
                 "the upgrade slots take an ingot");
@@ -253,7 +250,7 @@ public class MachineGameTests {
     public static void pulverizerTurnsStackOfGravelIntoSand(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, VoltaicMachines.PULVERIZER.get());
-        PulverizerBlockEntity pulverizer = helper.getBlockEntity(pos);
+        PulverizerBlockEntity pulverizer = be(helper, pos);
         var items = pulverizer.getItemHandler(null);
         items.insertItem(PulverizerBlockEntity.SLOT_INPUT, new ItemStack(Items.GRAVEL, 4), false);
         power(pulverizer, 20_000);
@@ -270,7 +267,7 @@ public class MachineGameTests {
     public static void processingMachineResetsProgressOnRecipeSwap(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, VoltaicMachines.ELECTRIC_FURNACE.get());
-        ElectricFurnaceBlockEntity furnace = helper.getBlockEntity(pos);
+        ElectricFurnaceBlockEntity furnace = be(helper, pos);
         var items = furnace.getItemHandler(null);
         items.insertItem(ElectricFurnaceBlockEntity.SLOT_INPUT, new ItemStack(Items.RAW_IRON), false);
         power(furnace, 20_000);
@@ -296,7 +293,7 @@ public class MachineGameTests {
     public static void processingMachineDoesNotOverstackUnstackableOutput(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, VoltaicMachines.ELECTRIC_FURNACE.get());
-        ElectricFurnaceBlockEntity furnace = helper.getBlockEntity(pos);
+        ElectricFurnaceBlockEntity furnace = be(helper, pos);
 
         // A filled bucket is unstackable (an empty one stacks to 16 in 1.21.1).
         helper.assertFalse(furnace.canOutput(new ItemStack(Items.WATER_BUCKET, 2)), "two filled buckets fit in one slot");

@@ -44,7 +44,7 @@ public record ScreenLayout(ResourceLocation texture, int width, int height, int[
                            int[] playerInventory, Map<String, int[]> slots, Map<String, Widget> widgets,
                            List<String> slotFrames, ResourceLocation slotFrameTexture, Map<String, String> slotHints) {
     public static final ResourceLocation DEFAULT_SLOT_FRAME =
-            ResourceLocation.fromNamespaceAndPath("voltaicdynamics", "textures/gui/slot.png");
+            new ResourceLocation("voltaicdynamics", "textures/gui/slot.png");
 
 
     @Nullable
@@ -99,7 +99,7 @@ public record ScreenLayout(ResourceLocation texture, int width, int height, int[
     }
 
     static ScreenLayout parse(ResourceLocation id, JsonObject json) {
-        ResourceLocation texture = ResourceLocation.parse(GsonHelper.getAsString(json, "texture"));
+        ResourceLocation texture = new ResourceLocation(GsonHelper.getAsString(json, "texture"));
         int[] size = pair(json, "size", new int[]{176, 166});
         Map<String, int[]> slots = new HashMap<>();
         JsonObject slotsJson = GsonHelper.getAsJsonObject(json, "slots", new JsonObject());
@@ -123,7 +123,7 @@ public record ScreenLayout(ResourceLocation texture, int width, int height, int[
             hints.put(e.getKey(), e.getValue().getAsString());
         }
         ResourceLocation frameTexture = json.has("slot_frame_texture")
-                ? ResourceLocation.parse(GsonHelper.getAsString(json, "slot_frame_texture")) : DEFAULT_SLOT_FRAME;
+                ? new ResourceLocation(GsonHelper.getAsString(json, "slot_frame_texture")) : DEFAULT_SLOT_FRAME;
         return new ScreenLayout(texture, size[0], size[1],
                 pair(json, "title", new int[]{8, 6}),
                 pair(json, "inventory_label", new int[]{8, size[1] - 94}),

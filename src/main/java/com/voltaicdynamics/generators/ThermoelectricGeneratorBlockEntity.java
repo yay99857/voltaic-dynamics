@@ -7,19 +7,21 @@ import com.voltaicdynamics.core.energy.VoltaicEnergyStorage;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.energy.IEnergyStorage;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -141,6 +143,14 @@ public class ThermoelectricGeneratorBlockEntity extends VoltaicBlockEntity {
         return energyStorage;
     }
 
+    @Override
+    public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> cap, @Nullable Direction side) {
+        if (cap == ForgeCapabilities.ENERGY) {
+            return LazyOptional.of(() -> energyStorage).cast();
+        }
+        return super.getCapability(cap, side);
+    }
+
     public int getLastGenerated() {
         return lastGenerated;
     }
@@ -154,16 +164,16 @@ public class ThermoelectricGeneratorBlockEntity extends VoltaicBlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        tag.put("Energy", energyStorage.serializeNBT(registries));
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        tag.put("Energy", energyStorage.saveTag());
         tag.putInt("LastGenerated", lastGenerated);
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        if (tag.contains("Energy")) energyStorage.deserializeNBT(registries, tag.getCompound("Energy"));
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        if (tag.contains("Energy")) energyStorage.loadTag(tag.getCompound("Energy"));
         lastGenerated = tag.getInt("LastGenerated");
     }
 }

@@ -1,8 +1,0 @@
-{
-  "values": {
-    "minecraft:lava": {
-      "energy_per_mb": 200,
-      "rate": 80
-    }
-  }
-}

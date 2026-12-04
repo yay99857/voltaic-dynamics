@@ -3,13 +3,13 @@ package com.voltaicdynamics.logistics;
 import com.voltaicdynamics.core.menu.MachineMenu;
 import com.voltaicdynamics.core.menu.SyncedInt;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidStack;
 import com.voltaicdynamics.core.menu.FixedSlot;
 
 public class FluidTankMenu extends MachineMenu {
@@ -18,7 +18,7 @@ public class FluidTankMenu extends MachineMenu {
     private final SyncedInt capacity;
     private final SyncedInt creative;
 
-    public FluidTankMenu(int containerId, Inventory inv, RegistryFriendlyByteBuf extraData) {
+    public FluidTankMenu(int containerId, Inventory inv, FriendlyByteBuf extraData) {
         this(containerId, inv, inv.player.level().getBlockEntity(extraData.readBlockPos()));
     }
 

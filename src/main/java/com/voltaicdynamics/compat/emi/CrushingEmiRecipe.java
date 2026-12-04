@@ -9,16 +9,13 @@ import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.WidgetHolder;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.crafting.RecipeHolder;
 
-/** EMI page for one crushing recipe. */
 public class CrushingEmiRecipe extends BasicEmiRecipe {
     private final int ticks;
     private final float bonusChance;
 
-    public CrushingEmiRecipe(RecipeHolder<CrushingRecipe> holder) {
-        super(VoltaicEmiPlugin.CRUSHING, holder.id(), 100, 40);
-        CrushingRecipe recipe = holder.value();
+    public CrushingEmiRecipe(CrushingRecipe recipe) {
+        super(VoltaicEmiPlugin.CRUSHING, recipe.getId(), 100, 40);
         inputs.add(EmiIngredient.of(recipe.ingredient().ingredient(), recipe.ingredient().count()));
         outputs.add(EmiStack.of(recipe.result()));
         this.ticks = PulverizerBlockEntity.scaledTime(recipe.time());

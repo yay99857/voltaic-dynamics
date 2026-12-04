@@ -1,31 +1,74 @@
 package com.voltaicdynamics.core;
 
-import com.voltaicdynamics.VoltaicDynamics;
+import com.voltaicdynamics.machines.MachineTier;
 
-import com.mojang.serialization.Codec;
-import net.minecraft.core.component.DataComponentType;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.neoforged.neoforge.fluids.SimpleFluidContent;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.templates.FluidHandlerItemStack;
 
+/**
+ * 1.20.1 NBT helpers replacing 1.21.1 DataComponents for Energy, Fluid, and MachineTier on ItemStacks.
+ */
 public final class ModDataComponents {
-    public static final DeferredRegister.DataComponents COMPONENTS =
-            DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, VoltaicDynamics.MOD_ID);
-
-    /** Stored FE on items: Pocket Accumulator and Accumulators (kept when a cell is broken). */
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> ENERGY =
-            COMPONENTS.registerComponentType("energy", builder -> builder
-                    .persistent(Codec.intRange(0, Integer.MAX_VALUE))
-                    .networkSynchronized(ByteBufCodecs.VAR_INT));
-
-    /** Stored fluid on the Fluid Tank item (kept when the tank is broken). */
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<SimpleFluidContent>> FLUID =
-            COMPONENTS.registerComponentType("fluid", builder -> builder
-                    .persistent(SimpleFluidContent.CODEC)
-                    .networkSynchronized(SimpleFluidContent.STREAM_CODEC));
+    public static final String ENERGY_KEY = "Energy";
+    public static final String FLUID_KEY = FluidHandlerItemStack.FLUID_NBT_KEY; // "Fluid"
+    public static final String TIER_KEY = "Tier";
 
     private ModDataComponents() {
+    }
+
+    public static int getEnergy(ItemStack stack) {
+        CompoundTag tag = stack.getTag();
+        return tag == null ? 0 : Math.max(0, tag.getInt(ENERGY_KEY));
+    }
+
+    public static void setEnergy(ItemStack stack, int energy) {
+        int clamped = Math.max(0, energy);
+        if (clamped == 0) {
+            CompoundTag tag = stack.getTag();
+            if (tag != null) {
+                tag.remove(ENERGY_KEY);
+                if (tag.isEmpty()) stack.setTag(null);
+            }
+        } else {
+            stack.getOrCreateTag().putInt(ENERGY_KEY, clamped);
+        }
+    }
+
+    public static FluidStack getFluid(ItemStack stack) {
+        CompoundTag tag = stack.getTag();
+        if (tag == null || !tag.contains(FLUID_KEY)) return FluidStack.EMPTY;
+        return FluidStack.loadFluidStackFromNBT(tag.getCompound(FLUID_KEY));
+    }
+
+    public static void setFluid(ItemStack stack, FluidStack fluid) {
+        if (fluid.isEmpty()) {
+            CompoundTag tag = stack.getTag();
+            if (tag != null) {
+                tag.remove(FLUID_KEY);
+                if (tag.isEmpty()) stack.setTag(null);
+            }
+        } else {
+            stack.getOrCreateTag().put(FLUID_KEY, fluid.writeToNBT(new CompoundTag()));
+        }
+    }
+
+    public static MachineTier getMachineTier(ItemStack stack) {
+        CompoundTag tag = stack.getTag();
+        if (tag == null || !tag.contains(TIER_KEY)) return MachineTier.BASIC;
+        return MachineTier.byName(tag.getString(TIER_KEY));
+    }
+
+    public static void setMachineTier(ItemStack stack, MachineTier tier) {
+        if (tier == null || tier == MachineTier.BASIC) {
+            CompoundTag tag = stack.getTag();
+            if (tag != null) {
+                tag.remove(TIER_KEY);
+                if (tag.isEmpty()) stack.setTag(null);
+            }
+        } else {
+            stack.getOrCreateTag().putString(TIER_KEY, tier.getSerializedName());
+        }
     }
 }

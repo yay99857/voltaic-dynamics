@@ -1,8 +1,7 @@
 package com.voltaicdynamics.logistics;
 
-import com.voltaicdynamics.core.blockentity.VoltaicBlockEntity;
 import com.voltaicdynamics.VoltaicConfig;
-import com.voltaicdynamics.core.ModDataComponents;
+import com.voltaicdynamics.core.blockentity.VoltaicBlockEntity;
 import com.voltaicdynamics.core.fluid.FluidContainerHelper;
 import com.voltaicdynamics.core.sideconfig.IoMode;
 import com.voltaicdynamics.core.sideconfig.SideConfig;
@@ -13,8 +12,6 @@ import com.voltaicdynamics.core.sideconfig.TransferType;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
@@ -28,15 +25,16 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.SimpleFluidContent;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemStackHandler;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.fluids.capability.templates.FluidTank;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.ItemStackHandler;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -60,7 +58,7 @@ public class FluidTankBlockEntity extends VoltaicBlockEntity implements MenuProv
 
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            return slot == SLOT_IN && stack.getCapability(Capabilities.FluidHandler.ITEM) != null;
+            return slot == SLOT_IN && stack.getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM).isPresent();
         }
 
         @Override
@@ -180,6 +178,19 @@ public class FluidTankBlockEntity extends VoltaicBlockEntity implements MenuProv
         return sided.items(side);
     }
 
+    @Override
+    public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> cap, @Nullable Direction side) {
+        if (cap == ForgeCapabilities.FLUID_HANDLER) {
+            IFluidHandler h = getFluidHandler(side);
+            return h != null ? LazyOptional.of(() -> h).cast() : LazyOptional.empty();
+        }
+        if (cap == ForgeCapabilities.ITEM_HANDLER) {
+            IItemHandler h = getItemHandler(side);
+            return h != null ? LazyOptional.of(() -> h).cast() : LazyOptional.empty();
+        }
+        return super.getCapability(cap, side);
+    }
+
     public IItemHandler getMenuItemHandler() {
         return itemHandler;
     }
@@ -223,47 +234,28 @@ public class FluidTankBlockEntity extends VoltaicBlockEntity implements MenuProv
         return new FluidTankMenu(containerId, playerInventory, this);
     }
 
-    // Fluid travels with the item when the tank is broken.
     @Override
-    protected void applyImplicitComponents(DataComponentInput input) {
-        super.applyImplicitComponents(input);
-        tank.setFluid(input.getOrDefault(ModDataComponents.FLUID.get(), SimpleFluidContent.EMPTY).copy());
-    }
-
-    @Override
-    protected void collectImplicitComponents(DataComponentMap.Builder builder) {
-        super.collectImplicitComponents(builder);
-        if (!tank.isEmpty()) builder.set(ModDataComponents.FLUID.get(), SimpleFluidContent.copyOf(tank.getFluid()));
-    }
-
-    @Override
-    public void removeComponentsFromTag(CompoundTag tag) {
-        super.removeComponentsFromTag(tag);
-        tag.remove("Tank");
-    }
-
-    @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        tag.put("Tank", tank.writeToNBT(registries, new CompoundTag()));
-        tag.put("Inventory", itemHandler.serializeNBT(registries));
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        tag.put("Tank", tank.writeToNBT(new CompoundTag()));
+        tag.put("Inventory", itemHandler.serializeNBT());
         tag.put("SideConfig", sideConfig.save());
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        if (tag.contains("Tank")) tank.readFromNBT(registries, tag.getCompound("Tank"));
-        if (tag.contains("Inventory")) itemHandler.deserializeNBT(registries, tag.getCompound("Inventory"));
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        if (tag.contains("Tank")) tank.readFromNBT(tag.getCompound("Tank"));
+        if (tag.contains("Inventory")) itemHandler.deserializeNBT(tag.getCompound("Inventory"));
         if (tag.contains("SideConfig")) sideConfig.load(tag.getCompound("SideConfig"));
         sided.invalidate();
     }
 
     /** Only the fluid goes to clients (for the renderer). */
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+    public CompoundTag getUpdateTag() {
         CompoundTag tag = new CompoundTag();
-        tag.put("Tank", tank.writeToNBT(registries, new CompoundTag()));
+        tag.put("Tank", tank.writeToNBT(new CompoundTag()));
         return tag;
     }
 

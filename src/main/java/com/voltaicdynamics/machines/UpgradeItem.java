@@ -5,6 +5,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -48,7 +50,7 @@ public class UpgradeItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         String key = "tooltip.voltaicdynamics." + (type == Type.SPEED ? "speed_upgrade" : "efficiency_upgrade");
         tooltip.add(Component.translatable(key).withStyle(ChatFormatting.AQUA));
         tooltip.add(Component.translatable("tooltip.voltaicdynamics.upgrade.where", MAX_PER_TYPE).withStyle(ChatFormatting.GRAY));

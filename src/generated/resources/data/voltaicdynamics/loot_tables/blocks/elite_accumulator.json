@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "functions": [
+            {
+              "function": "minecraft:copy_nbt",
+              "ops": [
+                {
+                  "op": "replace",
+                  "source": "Energy",
+                  "target": "Energy"
+                }
+              ],
+              "source": "block_entity"
+            }
+          ],
+          "name": "voltaicdynamics:elite_accumulator"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "voltaicdynamics:blocks/elite_accumulator"
+}

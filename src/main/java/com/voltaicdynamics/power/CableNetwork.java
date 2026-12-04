@@ -6,10 +6,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.energy.IEnergyStorage;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -53,9 +53,7 @@ public final class CableNetwork {
 
     void addAcceptor(BlockPos cablePos, Direction side) {
         BlockPos target = cablePos.relative(side);
-        Acceptor acceptor = new Acceptor(target, BlockCapabilityCache.create(
-                Capabilities.EnergyStorage.BLOCK, level, target, side.getOpposite(), () -> valid, () -> {
-                }));
+        Acceptor acceptor = new Acceptor(target, side.getOpposite());
         acceptors.add(acceptor);
         acceptorsByPos.computeIfAbsent(target, p -> new ArrayList<>()).add(acceptor);
     }
@@ -209,19 +207,20 @@ public final class CableNetwork {
 
     private final class Acceptor {
         final BlockPos pos;
-        final BlockCapabilityCache<IEnergyStorage, Direction> cache;
+        final Direction face;
         long tick = -1;
         int receivedThisTick;
 
-        Acceptor(BlockPos pos, BlockCapabilityCache<IEnergyStorage, Direction> cache) {
+        Acceptor(BlockPos pos, Direction face) {
             this.pos = pos;
-            this.cache = cache;
+            this.face = face;
         }
 
         @Nullable
         IEnergyStorage storage() {
-            // An invalidated network's caches may refuse queries; it has been replaced anyway.
-            return valid ? cache.getCapability() : null;
+            if (!valid || !level.isLoaded(pos)) return null;
+            BlockEntity be = level.getBlockEntity(pos);
+            return be == null ? null : be.getCapability(ForgeCapabilities.ENERGY, face).orElse(null);
         }
 
         int room(long time) {

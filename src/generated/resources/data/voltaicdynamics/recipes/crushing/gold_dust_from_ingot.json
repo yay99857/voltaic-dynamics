@@ -1,0 +1,10 @@
+{
+  "type": "voltaicdynamics:crushing",
+  "ingredient": {
+    "tag": "forge:ingots/gold"
+  },
+  "result": {
+    "item": "voltaicdynamics:gold_dust"
+  },
+  "time": 80
+}

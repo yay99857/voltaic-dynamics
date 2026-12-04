@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "I": {
+      "tag": "forge:ingots/iron"
+    },
+    "V": {
+      "tag": "forge:ingots/voltaic"
+    }
+  },
+  "pattern": [
+    "I I",
+    " V ",
+    " I "
+  ],
+  "result": {
+    "item": "voltaicdynamics:voltaic_wrench"
+  },
+  "show_notification": true
+}

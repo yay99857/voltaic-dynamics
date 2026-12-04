@@ -4,13 +4,13 @@ import com.voltaicdynamics.core.menu.MachineMenu;
 import com.voltaicdynamics.core.menu.SyncedInt;
 
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidStack;
 import com.voltaicdynamics.core.menu.FixedSlot;
 
 /** Fluid Generator GUI: fuel container slots, the fuel gauge and the energy gauge. */
@@ -23,7 +23,7 @@ public class FluidGeneratorMenu extends MachineMenu {
     private final SyncedInt tankCapacity;
     private final SyncedInt rate;
 
-    public FluidGeneratorMenu(int containerId, Inventory inv, RegistryFriendlyByteBuf extraData) {
+    public FluidGeneratorMenu(int containerId, Inventory inv, FriendlyByteBuf extraData) {
         this(containerId, inv, inv.player.level().getBlockEntity(extraData.readBlockPos()));
     }
 

@@ -11,7 +11,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
@@ -19,13 +18,12 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Three input slots, one output: runs {@code voltaicdynamics:alloying} recipes with FE. */
 public class AlloySmelterBlockEntity extends ProcessingMachineBlockEntity {
     public static final int INPUTS = 3;
     public static final int SLOT_OUTPUT = INPUTS;
 
     @Nullable
-    private RecipeHolder<AlloyingRecipe> cachedRecipe;
+    private AlloyingRecipe cachedRecipe;
 
     public AlloySmelterBlockEntity(BlockPos pos, BlockState blockState) {
         super(VoltaicMachines.ALLOY_SMELTER_BE.get(), pos, blockState, INPUTS, VoltaicConfig.get(VoltaicConfig.ALLOY_CAPACITY));
@@ -41,7 +39,6 @@ public class AlloySmelterBlockEntity extends ProcessingMachineBlockEntity {
         return AlloyingRecipe.DEFAULT_TIME;
     }
 
-    /** Recipe time scaled by the config speed multiplier. */
     public static int scaledTime(int recipeTime) {
         return Math.max(1, (int) Math.round(recipeTime * VoltaicConfig.get(VoltaicConfig.ALLOY_TIME_MULTIPLIER)));
     }
@@ -60,8 +57,8 @@ public class AlloySmelterBlockEntity extends ProcessingMachineBlockEntity {
     @Override
     protected boolean isValidInput(ItemStack stack) {
         if (level == null || stack.isEmpty()) return false;
-        for (RecipeHolder<AlloyingRecipe> holder : level.getRecipeManager().getAllRecipesFor(ModRecipes.ALLOYING.get())) {
-            if (holder.value().uses(stack)) return true;
+        for (AlloyingRecipe recipe : level.getRecipeManager().getAllRecipesFor(ModRecipes.ALLOYING.get())) {
+            if (recipe.uses(stack)) return true;
         }
         return false;
     }
@@ -71,13 +68,12 @@ public class AlloySmelterBlockEntity extends ProcessingMachineBlockEntity {
     protected Craft findCraft(Level level) {
         AlloyingInput input = input();
         if (input.isEmpty()) return null;
-        RecipeHolder<AlloyingRecipe> holder = cachedRecipe;
-        if (holder == null || !holder.value().matches(input, level)) {
-            holder = level.getRecipeManager().getRecipeFor(ModRecipes.ALLOYING.get(), input, level).orElse(null);
-            if (holder == null) return null;
-            cachedRecipe = holder;
+        AlloyingRecipe recipe = cachedRecipe;
+        if (recipe == null || !recipe.matches(input, level)) {
+            recipe = level.getRecipeManager().getRecipeFor(ModRecipes.ALLOYING.get(), input, level).orElse(null);
+            if (recipe == null) return null;
+            cachedRecipe = recipe;
         }
-        AlloyingRecipe recipe = holder.value();
         int[] slots = recipe.match(input);
         if (slots == null) return null;
         int available = Integer.MAX_VALUE;
@@ -85,10 +81,11 @@ public class AlloySmelterBlockEntity extends ProcessingMachineBlockEntity {
             available = Math.min(available,
                     itemHandler.getStackInSlot(slots[i]).getCount() / Math.max(1, recipe.ingredients().get(i).count()));
         }
-        return new Craft(holder.id(), recipe.assemble(input, level.registryAccess()), scaledTime(recipe.time()),
+        AlloyingRecipe finalRecipe = recipe;
+        return new Craft(recipe.getId(), recipe.assemble(input, level.registryAccess()), scaledTime(recipe.time()),
                 recipe.experience(), times -> {
             for (int i = 0; i < slots.length; i++) {
-                itemHandler.extractItem(slots[i], recipe.ingredients().get(i).count() * times, false);
+                itemHandler.extractItem(slots[i], finalRecipe.ingredients().get(i).count() * times, false);
             }
         }, available == Integer.MAX_VALUE ? 1 : available);
     }

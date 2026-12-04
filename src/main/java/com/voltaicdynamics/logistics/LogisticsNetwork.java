@@ -6,11 +6,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.ItemHandlerHelper;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -52,9 +52,7 @@ public final class LogisticsNetwork {
 
     void addEndpoint(BlockPos cable, Direction side, boolean pull) {
         BlockPos target = cable.relative(side);
-        Endpoint endpoint = new Endpoint(cable, side, target, BlockCapabilityCache.create(kind.capability(), level, target,
-                side.getOpposite(), () -> valid, () -> {
-                }));
+        Endpoint endpoint = new Endpoint(cable, side, target);
         if (pull) {
             pulls.add(endpoint);
         } else {
@@ -178,11 +176,11 @@ public final class LogisticsNetwork {
         if (available.isEmpty()) return;
         int accepted = deliverFluid(source.target, available, true);
         if (accepted <= 0) return;
-        FluidStack drained = from.drain(available.copyWithAmount(accepted), IFluidHandler.FluidAction.EXECUTE);
+        FluidStack drained = from.drain(new FluidStack(available, accepted), IFluidHandler.FluidAction.EXECUTE);
         if (drained.isEmpty()) return;
         int delivered = deliverFluid(source.target, drained, false);
         if (delivered < drained.getAmount()) {
-            from.fill(drained.copyWithAmount(drained.getAmount() - delivered), IFluidHandler.FluidAction.EXECUTE);
+            from.fill(new FluidStack(drained, drained.getAmount() - delivered), IFluidHandler.FluidAction.EXECUTE);
         }
     }
 
@@ -196,7 +194,7 @@ public final class LogisticsNetwork {
             Endpoint target = targets.get((start + i) % count);
             if (target.target.equals(from)) continue;
             if (!(target.capability() instanceof IFluidHandler to)) continue;
-            int filled = to.fill(fluid.copyWithAmount(remaining), action);
+            int filled = to.fill(new FluidStack(fluid, remaining), action);
             remaining -= filled;
             if (!simulate && filled > 0) roundRobin = (start + i + 1) % count;
         }
@@ -206,7 +204,7 @@ public final class LogisticsNetwork {
     /** Fluid pushed into a connector by the block behind it. */
     public int insertFluid(BlockPos from, FluidStack fluid, boolean simulate) {
         if (!valid) return 0;
-        FluidStack limited = fluid.getAmount() > fluidRate() ? fluid.copyWithAmount(fluidRate()) : fluid;
+        FluidStack limited = fluid.getAmount() > fluidRate() ? new FluidStack(fluid, fluidRate()) : fluid;
         return deliverFluid(from, limited, simulate);
     }
 
@@ -214,19 +212,19 @@ public final class LogisticsNetwork {
         final BlockPos cable;
         final Direction side;
         final BlockPos target;
-        final BlockCapabilityCache<?, Direction> cache;
         int cursor;
 
-        Endpoint(BlockPos cable, Direction side, BlockPos target, BlockCapabilityCache<?, Direction> cache) {
+        Endpoint(BlockPos cable, Direction side, BlockPos target) {
             this.cable = cable;
             this.side = side;
             this.target = target;
-            this.cache = cache;
         }
 
         @Nullable
         Object capability() {
-            return valid ? cache.getCapability() : null;
+            if (!valid || !level.isLoaded(target)) return null;
+            BlockEntity be = level.getBlockEntity(target);
+            return be == null ? null : be.getCapability(kind.capability(), side.getOpposite()).orElse(null);
         }
     }
 }

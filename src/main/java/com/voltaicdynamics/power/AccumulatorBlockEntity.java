@@ -1,11 +1,9 @@
 package com.voltaicdynamics.power;
 
+import com.voltaicdynamics.core.blockentity.VoltaicBlockEntity;
 import com.voltaicdynamics.core.energy.CreativeEnergyStorage;
 import com.voltaicdynamics.core.energy.EnergyBuffer;
 import com.voltaicdynamics.core.energy.RecentInputFaces;
-
-import com.voltaicdynamics.core.blockentity.VoltaicBlockEntity;
-import com.voltaicdynamics.core.ModDataComponents;
 import com.voltaicdynamics.core.energy.VoltaicEnergyStorage;
 import com.voltaicdynamics.core.sideconfig.IoMode;
 import com.voltaicdynamics.core.sideconfig.SideConfig;
@@ -14,12 +12,10 @@ import com.voltaicdynamics.core.sideconfig.SideConfigurable;
 import com.voltaicdynamics.core.sideconfig.SidedHandlers;
 import com.voltaicdynamics.core.sideconfig.TransferType;
 
-import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
@@ -29,14 +25,18 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemStackHandler;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.energy.IEnergyStorage;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.ItemStackHandler;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 public class AccumulatorBlockEntity extends VoltaicBlockEntity implements MenuProvider, SideConfigurable, EnergyBuffer {
     public static final int SLOT_CHARGE = 0;
@@ -60,7 +60,7 @@ public class AccumulatorBlockEntity extends VoltaicBlockEntity implements MenuPr
 
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            IEnergyStorage itemEnergy = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+            IEnergyStorage itemEnergy = stack.getCapability(ForgeCapabilities.ENERGY).orElse(null);
             if (itemEnergy == null) return false;
             return slot == SLOT_CHARGE ? itemEnergy.canReceive() : itemEnergy.canExtract();
         }
@@ -71,7 +71,6 @@ public class AccumulatorBlockEntity extends VoltaicBlockEntity implements MenuPr
         }
     };
 
-    /** What pipes and hoppers see: insert into either slot, but only take items out once they are done. */
     private final IItemHandler automationHandler = new IItemHandler() {
         @Override
         public int getSlots() {
@@ -91,7 +90,7 @@ public class AccumulatorBlockEntity extends VoltaicBlockEntity implements MenuPr
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
             ItemStack stack = itemHandler.getStackInSlot(slot);
-            IEnergyStorage itemEnergy = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+            IEnergyStorage itemEnergy = stack.getCapability(ForgeCapabilities.ENERGY).orElse(null);
             boolean done = itemEnergy == null
                     || (slot == SLOT_CHARGE ? itemEnergy.getEnergyStored() >= itemEnergy.getMaxEnergyStored()
                     : itemEnergy.getEnergyStored() <= 0);
@@ -136,7 +135,7 @@ public class AccumulatorBlockEntity extends VoltaicBlockEntity implements MenuPr
 
         ItemStack chargeStack = entity.itemHandler.getStackInSlot(SLOT_CHARGE);
         if (!chargeStack.isEmpty() && entity.energyStorage.getEnergyStored() > 0) {
-            IEnergyStorage itemEnergy = chargeStack.getCapability(Capabilities.EnergyStorage.ITEM);
+            IEnergyStorage itemEnergy = chargeStack.getCapability(ForgeCapabilities.ENERGY).orElse(null);
             if (itemEnergy != null && itemEnergy.canReceive()) {
                 int accepted = itemEnergy.receiveEnergy(Math.min(entity.energyStorage.getEnergyStored(), transfer), false);
                 if (accepted > 0) entity.energyStorage.consumeEnergy(accepted);
@@ -145,19 +144,21 @@ public class AccumulatorBlockEntity extends VoltaicBlockEntity implements MenuPr
 
         ItemStack dischargeStack = entity.itemHandler.getStackInSlot(SLOT_DISCHARGE);
         if (!dischargeStack.isEmpty() && entity.energyStorage.getSpace() > 0) {
-            IEnergyStorage itemEnergy = dischargeStack.getCapability(Capabilities.EnergyStorage.ITEM);
+            IEnergyStorage itemEnergy = dischargeStack.getCapability(ForgeCapabilities.ENERGY).orElse(null);
             if (itemEnergy != null && itemEnergy.canExtract()) {
                 int extracted = itemEnergy.extractEnergy(Math.min(entity.energyStorage.getSpace(), transfer), false);
                 if (extracted > 0) entity.energyStorage.generateEnergy(extracted);
             }
         }
 
-        // Into machines and cables (ours or other mods'), never into another Accumulator (except from a Creative one,
-        // which fills them), and not back into a face that is charging it right now (another mod's cable network).
         if (entity.sideConfig.eject(TransferType.ENERGY)) {
             SideConfigHelper.ejectEnergy(entity, entity.neighbors, entity.energyStorage, transfer, !entity.tier.isCreative(),
                     entity.inputFaces);
         }
+    }
+
+    public void setStoredEnergy(int energy) {
+        energyStorage.setEnergy(energy);
     }
 
     public int getComparatorSignal() {
@@ -192,11 +193,23 @@ public class AccumulatorBlockEntity extends VoltaicBlockEntity implements MenuPr
     }
 
     @Override
+    public @NotNull <T> LazyOptional<T> getCapability(@NotNull Capability<T> cap, @Nullable Direction side) {
+        if (cap == ForgeCapabilities.ENERGY) {
+            IEnergyStorage h = getEnergyStorage(side);
+            return h != null ? LazyOptional.of(() -> h).cast() : LazyOptional.empty();
+        }
+        if (cap == ForgeCapabilities.ITEM_HANDLER) {
+            IItemHandler h = getItemHandler(side);
+            return h != null ? LazyOptional.of(() -> h).cast() : LazyOptional.empty();
+        }
+        return super.getCapability(cap, side);
+    }
+
+    @Override
     public SideConfig getSideConfig() {
         return sideConfig;
     }
 
-    /** Accumulators have no front: faces are shown as compass directions. */
     @Override
     public Direction getFacing() {
         return Direction.NORTH;
@@ -212,7 +225,6 @@ public class AccumulatorBlockEntity extends VoltaicBlockEntity implements MenuPr
         SideConfigHelper.applyChange(this, sided());
     }
 
-    /** Unrestricted handler for the GUI slots. */
     public IItemHandler getMenuItemHandler() {
         return itemHandler;
     }
@@ -240,40 +252,25 @@ public class AccumulatorBlockEntity extends VoltaicBlockEntity implements MenuPr
         return new AccumulatorMenu(containerId, playerInventory, this);
     }
 
-    // Stored energy travels with the item when the cell is broken and placed again.
     @Override
-    protected void applyImplicitComponents(DataComponentInput input) {
-        super.applyImplicitComponents(input);
-        energyStorage.setEnergy(input.getOrDefault(ModDataComponents.ENERGY.get(), 0));
-    }
-
-    @Override
-    protected void collectImplicitComponents(DataComponentMap.Builder builder) {
-        super.collectImplicitComponents(builder);
-        if (energyStorage.getEnergyStored() > 0 && !tier.isCreative()) {
-            builder.set(ModDataComponents.ENERGY.get(), energyStorage.getEnergyStored());
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        tag.put("Inventory", itemHandler.serializeNBT());
+        if (!tier.isCreative() && energyStorage.getEnergyStored() > 0) {
+            tag.putInt("Energy", energyStorage.getEnergyStored());
         }
-    }
-
-    @Override
-    public void removeComponentsFromTag(CompoundTag tag) {
-        super.removeComponentsFromTag(tag);
-        tag.remove("Energy");
-    }
-
-    @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        tag.put("Inventory", itemHandler.serializeNBT(registries));
-        tag.put("Energy", energyStorage.serializeNBT(registries));
         tag.put("SideConfig", sideConfig.save());
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        if (tag.contains("Inventory")) itemHandler.deserializeNBT(registries, tag.getCompound("Inventory"));
-        if (tag.contains("Energy")) energyStorage.deserializeNBT(registries, tag.getCompound("Energy"));
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        if (tag.contains("Inventory")) itemHandler.deserializeNBT(tag.getCompound("Inventory"));
+        if (tag.contains("Energy", Tag.TAG_INT)) {
+            energyStorage.setEnergy(tag.getInt("Energy"));
+        } else if (tag.contains("Energy", Tag.TAG_COMPOUND)) {
+            energyStorage.loadTag(tag.getCompound("Energy"));
+        }
         if (tag.contains("SideConfig")) sideConfig.load(tag.getCompound("SideConfig"));
         sided().invalidate();
     }

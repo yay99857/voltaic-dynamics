@@ -1,0 +1,10 @@
+{
+  "type": "voltaicdynamics:crushing",
+  "ingredient": {
+    "tag": "forge:ingots/copper"
+  },
+  "result": {
+    "item": "voltaicdynamics:copper_dust"
+  },
+  "time": 80
+}

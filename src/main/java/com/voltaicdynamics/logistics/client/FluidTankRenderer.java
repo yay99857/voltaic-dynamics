@@ -11,7 +11,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.util.Mth;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidStack;
 
 /** The fluid level seen through the tank glass; glowing fluids (lava) render at full brightness. */
 public class FluidTankRenderer implements BlockEntityRenderer<FluidTankBlockEntity> {
@@ -32,7 +32,7 @@ public class FluidTankRenderer implements BlockEntityRenderer<FluidTankBlockEnti
         TextureAtlasSprite sprite = FluidRenderHelper.sprite(fluid);
         int color = FluidRenderHelper.tint(fluid);
         if ((color >>> 24) == 0) color |= 0xFF000000;
-        int glow = fluid.getFluidType().getLightLevel(fluid);
+        int glow = fluid.getFluid().getFluidType().getLightLevel(fluid);
         int packed = glow > 0 ? LightTexture.pack(Math.max(glow, LightTexture.block(light)), LightTexture.sky(light)) : light;
         FluidRenderHelper.box(pose, buffers.getBuffer(Sheets.translucentCullBlockSheet()), sprite, color, packed,
                 MIN, BOTTOM, MIN, MAX, top, MAX);

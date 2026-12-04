@@ -1,62 +1,39 @@
 package com.voltaicdynamics.machines.recipe;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.google.gson.JsonObject;
 import com.voltaicdynamics.machines.VoltaicMachines;
-import net.minecraft.core.HolderLookup;
+
 import net.minecraft.core.NonNullList;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.GsonHelper;
+import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.item.crafting.SingleRecipeInput;
+import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.common.crafting.SizedIngredient;
+import org.jetbrains.annotations.Nullable;
 
-/**
- * {@code voltaicdynamics:crushing}, run by the Pulverizer: one sized ingredient makes one result, plus one more
- * with {@code bonus_chance}. Packs and other mods can add their own through datapacks:
- * <pre>{"type": "voltaicdynamics:crushing", "ingredient": {"tag": "c:raw_materials/iron", "count": 1},
- *  "result": {"id": "voltaicdynamics:iron_dust", "count": 1}, "bonus_chance": 0.5, "time": 100, "experience": 0.1}</pre>
- */
-public record CrushingRecipe(SizedIngredient ingredient, ItemStack result, float bonusChance, int time, float experience)
-        implements Recipe<SingleRecipeInput> {
+public record CrushingRecipe(ResourceLocation id, SizedIngredient ingredient, ItemStack result, float bonusChance, int time, float experience)
+        implements Recipe<Container> {
     public static final int DEFAULT_TIME = 100;
 
-    public static final MapCodec<CrushingRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-            SizedIngredient.FLAT_CODEC.fieldOf("ingredient").forGetter(CrushingRecipe::ingredient),
-            ItemStack.STRICT_CODEC.fieldOf("result").forGetter(CrushingRecipe::result),
-            Codec.floatRange(0, 1).optionalFieldOf("bonus_chance", 0.0F).forGetter(CrushingRecipe::bonusChance),
-            Codec.intRange(1, 72_000).optionalFieldOf("time", DEFAULT_TIME).forGetter(CrushingRecipe::time),
-            Codec.floatRange(0, 100).optionalFieldOf("experience", 0.0F).forGetter(CrushingRecipe::experience)
-    ).apply(instance, CrushingRecipe::new));
-
-    public static final StreamCodec<RegistryFriendlyByteBuf, CrushingRecipe> STREAM_CODEC = StreamCodec.composite(
-            SizedIngredient.STREAM_CODEC, CrushingRecipe::ingredient,
-            ItemStack.STREAM_CODEC, CrushingRecipe::result,
-            ByteBufCodecs.FLOAT, CrushingRecipe::bonusChance,
-            ByteBufCodecs.VAR_INT, CrushingRecipe::time,
-            ByteBufCodecs.FLOAT, CrushingRecipe::experience,
-            CrushingRecipe::new);
-
     @Override
-    public boolean matches(SingleRecipeInput input, Level level) {
-        ItemStack stack = input.item();
+    public boolean matches(Container input, Level level) {
+        ItemStack stack = input.getItem(0);
         return ingredient.ingredient().test(stack) && stack.getCount() >= ingredient.count();
     }
 
-    /** True when the stack could go into a Pulverizer for this recipe (count aside). */
     public boolean uses(ItemStack stack) {
         return ingredient.ingredient().test(stack);
     }
 
     @Override
-    public ItemStack assemble(SingleRecipeInput input, HolderLookup.Provider registries) {
+    public ItemStack assemble(Container input, RegistryAccess registries) {
         return result.copy();
     }
 
@@ -66,7 +43,7 @@ public record CrushingRecipe(SizedIngredient ingredient, ItemStack result, float
     }
 
     @Override
-    public ItemStack getResultItem(HolderLookup.Provider registries) {
+    public ItemStack getResultItem(RegistryAccess registries) {
         return result;
     }
 
@@ -82,7 +59,12 @@ public record CrushingRecipe(SizedIngredient ingredient, ItemStack result, float
 
     @Override
     public boolean isSpecial() {
-        return true; // no recipe book
+        return true;
+    }
+
+    @Override
+    public ResourceLocation getId() {
+        return id;
     }
 
     @Override
@@ -97,13 +79,32 @@ public record CrushingRecipe(SizedIngredient ingredient, ItemStack result, float
 
     public static final class Serializer implements RecipeSerializer<CrushingRecipe> {
         @Override
-        public MapCodec<CrushingRecipe> codec() {
-            return CODEC;
+        public CrushingRecipe fromJson(ResourceLocation id, JsonObject json) {
+            SizedIngredient ingredient = SizedIngredient.fromJson(GsonHelper.getAsJsonObject(json, "ingredient"));
+            ItemStack result = ShapedRecipe.itemStackFromJson(GsonHelper.getAsJsonObject(json, "result"));
+            float bonusChance = Math.max(0.0F, Math.min(1.0F, GsonHelper.getAsFloat(json, "bonus_chance", 0.0F)));
+            int time = Math.max(1, GsonHelper.getAsInt(json, "time", DEFAULT_TIME));
+            float experience = Math.max(0.0F, GsonHelper.getAsFloat(json, "experience", 0.0F));
+            return new CrushingRecipe(id, ingredient, result, bonusChance, time, experience);
         }
 
         @Override
-        public StreamCodec<RegistryFriendlyByteBuf, CrushingRecipe> streamCodec() {
-            return STREAM_CODEC;
+        public @Nullable CrushingRecipe fromNetwork(ResourceLocation id, FriendlyByteBuf buf) {
+            SizedIngredient ingredient = SizedIngredient.fromNetwork(buf);
+            ItemStack result = buf.readItem();
+            float bonusChance = buf.readFloat();
+            int time = buf.readVarInt();
+            float experience = buf.readFloat();
+            return new CrushingRecipe(id, ingredient, result, bonusChance, time, experience);
+        }
+
+        @Override
+        public void toNetwork(FriendlyByteBuf buf, CrushingRecipe recipe) {
+            recipe.ingredient.toNetwork(buf);
+            buf.writeItem(recipe.result);
+            buf.writeFloat(recipe.bonusChance);
+            buf.writeVarInt(recipe.time);
+            buf.writeFloat(recipe.experience);
         }
     }
 }

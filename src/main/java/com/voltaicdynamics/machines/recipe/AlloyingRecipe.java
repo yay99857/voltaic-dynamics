@@ -1,56 +1,32 @@
 package com.voltaicdynamics.machines.recipe;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.voltaicdynamics.machines.VoltaicMachines;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.GsonHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
-/**
- * {@code voltaicdynamics:alloying}: up to three sized ingredients in any slot order make one result.
- * Packs and other mods can add their own through datapacks:
- * <pre>{"type": "voltaicdynamics:alloying",
- *  "ingredients": [{"tag": "c:ingots/iron", "count": 1}, {"item": "minecraft:redstone", "count": 1}],
- *  "result": {"id": "voltaicdynamics:voltaic_ingot", "count": 2}, "time": 100, "experience": 0.5}</pre>
- */
-public record AlloyingRecipe(List<SizedIngredient> ingredients, ItemStack result, int time, float experience)
+public record AlloyingRecipe(ResourceLocation id, List<SizedIngredient> ingredients, ItemStack result, int time, float experience)
         implements Recipe<AlloyingInput> {
     public static final int MAX_INGREDIENTS = 3;
     public static final int DEFAULT_TIME = 100;
 
-    public static final MapCodec<AlloyingRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-            SizedIngredient.FLAT_CODEC.listOf(1, MAX_INGREDIENTS).fieldOf("ingredients").forGetter(AlloyingRecipe::ingredients),
-            ItemStack.STRICT_CODEC.fieldOf("result").forGetter(AlloyingRecipe::result),
-            Codec.intRange(1, 72_000).optionalFieldOf("time", DEFAULT_TIME).forGetter(AlloyingRecipe::time),
-            Codec.floatRange(0, 100).optionalFieldOf("experience", 0.0F).forGetter(AlloyingRecipe::experience)
-    ).apply(instance, AlloyingRecipe::new));
-
-    public static final StreamCodec<RegistryFriendlyByteBuf, AlloyingRecipe> STREAM_CODEC = StreamCodec.composite(
-            SizedIngredient.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_INGREDIENTS)), AlloyingRecipe::ingredients,
-            ItemStack.STREAM_CODEC, AlloyingRecipe::result,
-            ByteBufCodecs.VAR_INT, AlloyingRecipe::time,
-            ByteBufCodecs.FLOAT, AlloyingRecipe::experience,
-            AlloyingRecipe::new);
-
-    /**
-     * Which input slot feeds each ingredient, or null when the inputs do not fit. Every non-empty slot must be
-     * used, so leftovers of another recipe never get consumed by accident.
-     */
     @Nullable
     public int[] match(AlloyingInput input) {
         int[] assignment = new int[ingredients.size()];
@@ -78,7 +54,6 @@ public record AlloyingRecipe(List<SizedIngredient> ingredients, ItemStack result
         return false;
     }
 
-    /** True when the stack could be an ingredient of this recipe (used to accept it in an input slot). */
     public boolean uses(ItemStack stack) {
         for (SizedIngredient ingredient : ingredients) {
             if (ingredient.ingredient().test(stack)) return true;
@@ -92,7 +67,7 @@ public record AlloyingRecipe(List<SizedIngredient> ingredients, ItemStack result
     }
 
     @Override
-    public ItemStack assemble(AlloyingInput input, HolderLookup.Provider registries) {
+    public ItemStack assemble(AlloyingInput input, RegistryAccess registries) {
         return result.copy();
     }
 
@@ -102,7 +77,7 @@ public record AlloyingRecipe(List<SizedIngredient> ingredients, ItemStack result
     }
 
     @Override
-    public ItemStack getResultItem(HolderLookup.Provider registries) {
+    public ItemStack getResultItem(RegistryAccess registries) {
         return result;
     }
 
@@ -120,7 +95,12 @@ public record AlloyingRecipe(List<SizedIngredient> ingredients, ItemStack result
 
     @Override
     public boolean isSpecial() {
-        return true; // no recipe book
+        return true;
+    }
+
+    @Override
+    public ResourceLocation getId() {
+        return id;
     }
 
     @Override
@@ -135,13 +115,40 @@ public record AlloyingRecipe(List<SizedIngredient> ingredients, ItemStack result
 
     public static final class Serializer implements RecipeSerializer<AlloyingRecipe> {
         @Override
-        public MapCodec<AlloyingRecipe> codec() {
-            return CODEC;
+        public AlloyingRecipe fromJson(ResourceLocation id, JsonObject json) {
+            JsonArray arr = GsonHelper.getAsJsonArray(json, "ingredients");
+            List<SizedIngredient> ingredients = new ArrayList<>();
+            for (JsonElement el : arr) {
+                ingredients.add(SizedIngredient.fromJson(el.getAsJsonObject()));
+            }
+            ItemStack result = ShapedRecipe.itemStackFromJson(GsonHelper.getAsJsonObject(json, "result"));
+            int time = Math.max(1, GsonHelper.getAsInt(json, "time", DEFAULT_TIME));
+            float experience = Math.max(0.0F, GsonHelper.getAsFloat(json, "experience", 0.0F));
+            return new AlloyingRecipe(id, List.copyOf(ingredients), result, time, experience);
         }
 
         @Override
-        public StreamCodec<RegistryFriendlyByteBuf, AlloyingRecipe> streamCodec() {
-            return STREAM_CODEC;
+        public @Nullable AlloyingRecipe fromNetwork(ResourceLocation id, FriendlyByteBuf buf) {
+            int count = buf.readVarInt();
+            List<SizedIngredient> ingredients = new ArrayList<>(count);
+            for (int i = 0; i < count; i++) {
+                ingredients.add(SizedIngredient.fromNetwork(buf));
+            }
+            ItemStack result = buf.readItem();
+            int time = buf.readVarInt();
+            float experience = buf.readFloat();
+            return new AlloyingRecipe(id, List.copyOf(ingredients), result, time, experience);
+        }
+
+        @Override
+        public void toNetwork(FriendlyByteBuf buf, AlloyingRecipe recipe) {
+            buf.writeVarInt(recipe.ingredients.size());
+            for (SizedIngredient ing : recipe.ingredients) {
+                ing.toNetwork(buf);
+            }
+            buf.writeItem(recipe.result);
+            buf.writeVarInt(recipe.time);
+            buf.writeFloat(recipe.experience);
         }
     }
 }

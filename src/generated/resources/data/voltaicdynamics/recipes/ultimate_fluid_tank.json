@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": {
+      "tag": "forge:glass"
+    },
+    "N": {
+      "tag": "forge:ingots/netherite"
+    },
+    "O": {
+      "tag": "forge:obsidian"
+    },
+    "T": {
+      "item": "voltaicdynamics:elite_fluid_tank"
+    }
+  },
+  "pattern": [
+    "OGO",
+    "GTG",
+    "ONO"
+  ],
+  "result": {
+    "item": "voltaicdynamics:ultimate_fluid_tank"
+  },
+  "show_notification": true
+}

@@ -1,10 +1,10 @@
-// 1.21.1	2026-11-16T21:16:01.591739539	Tags for minecraft:item mod id voltaicdynamics
-cea8bb5f4f25897d1e0c696a96baf5d6ec2df0af data/c/tags/item/dusts.json
-467960ff0278cca4d01cfb645df89e0ea1f2fed3 data/c/tags/item/dusts/copper.json
-592f0253b390115912c7ed0d1ccf96c482c7dd3f data/c/tags/item/dusts/gold.json
-f07f349b1fbb203606d4767e29ea644120db996b data/c/tags/item/dusts/iron.json
-501dad5d6f40c16e5901b5605921e14b8e19aab9 data/c/tags/item/dusts/voltaic.json
-e7efd3bd5b40b65578de6ba93c8258dcbc892102 data/c/tags/item/ingots.json
-ca4ed64328dcd9f2d57f9d04b9ea76acb497aff2 data/c/tags/item/ingots/voltaic.json
-feb4311dfbebc86ea9c5c0a358fa90f44d8591bd data/c/tags/item/tools/wrench.json
-db2f617407f6fd38cecf8074baf98e39a1d4cea5 data/voltaicdynamics/tags/item/alloys/galvanic.json
+// 1.20.1	2026-12-04T01:47:39.271765766	Tags for minecraft:item mod id voltaicdynamics
+78540a76b3990e3e700d7f3c9f9c5eda2d8afc9c data/forge/tags/items/dusts.json
+467960ff0278cca4d01cfb645df89e0ea1f2fed3 data/forge/tags/items/dusts/copper.json
+592f0253b390115912c7ed0d1ccf96c482c7dd3f data/forge/tags/items/dusts/gold.json
+f07f349b1fbb203606d4767e29ea644120db996b data/forge/tags/items/dusts/iron.json
+501dad5d6f40c16e5901b5605921e14b8e19aab9 data/forge/tags/items/dusts/voltaic.json
+cafc33cc4c8f7a4a0a0c1ec636c255d60825b9ae data/forge/tags/items/ingots.json
+ca4ed64328dcd9f2d57f9d04b9ea76acb497aff2 data/forge/tags/items/ingots/voltaic.json
+feb4311dfbebc86ea9c5c0a358fa90f44d8591bd data/forge/tags/items/tools/wrench.json
+db2f617407f6fd38cecf8074baf98e39a1d4cea5 data/voltaicdynamics/tags/items/alloys/galvanic.json

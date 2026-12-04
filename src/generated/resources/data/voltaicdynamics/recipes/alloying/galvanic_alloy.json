@@ -1,0 +1,20 @@
+{
+  "type": "voltaicdynamics:alloying",
+  "experience": 0.7,
+  "ingredients": [
+    {
+      "tag": "forge:ingots/voltaic"
+    },
+    {
+      "tag": "forge:ingots/gold"
+    },
+    {
+      "tag": "forge:dusts/redstone"
+    }
+  ],
+  "result": {
+    "count": 2,
+    "item": "voltaicdynamics:galvanic_alloy"
+  },
+  "time": 120
+}

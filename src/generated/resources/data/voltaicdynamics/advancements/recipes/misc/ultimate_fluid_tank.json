@@ -1,0 +1,35 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_elite_fluid_tank": {
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "voltaicdynamics:elite_fluid_tank"
+            ]
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "voltaicdynamics:ultimate_fluid_tank"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_elite_fluid_tank",
+      "has_the_recipe"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "voltaicdynamics:ultimate_fluid_tank"
+    ]
+  },
+  "sends_telemetry_event": false
+}

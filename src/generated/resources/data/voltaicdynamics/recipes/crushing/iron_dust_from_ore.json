@@ -1,0 +1,28 @@
+{
+  "type": "forge:conditional",
+  "recipes": [
+    {
+      "conditions": [
+        {
+          "type": "forge:not",
+          "value": {
+            "type": "forge:tag_empty",
+            "tag": "forge:ores/iron"
+          }
+        }
+      ],
+      "recipe": {
+        "type": "voltaicdynamics:crushing",
+        "experience": 0.2,
+        "ingredient": {
+          "tag": "forge:ores/iron"
+        },
+        "result": {
+          "count": 2,
+          "item": "voltaicdynamics:iron_dust"
+        },
+        "time": 120
+      }
+    }
+  ]
+}

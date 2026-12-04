@@ -1,5 +1,7 @@
 package com.voltaicdynamics.gametest;
 
+import static com.voltaicdynamics.gametest.GameTestSupport.*;
+
 import com.voltaicdynamics.VoltaicDynamics;
 import com.voltaicdynamics.generators.CombustionGeneratorBlockEntity;
 import com.voltaicdynamics.generators.ThermoelectricGeneratorBlockEntity;
@@ -8,9 +10,9 @@ import com.voltaicdynamics.generators.FluidGeneratorBlockEntity;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -19,8 +21,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 import static com.voltaicdynamics.gametest.GameTestSupport.EMPTY;
 
@@ -36,7 +38,7 @@ public class GeneratorGameTests {
     public static void combustionReturnsEmptyBucket(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, VoltaicGenerators.COMBUSTION_GENERATOR.get());
-        CombustionGeneratorBlockEntity generator = helper.getBlockEntity(pos);
+        CombustionGeneratorBlockEntity generator = be(helper, pos);
         generator.getMenuItemHandler().insertItem(0, new ItemStack(Items.LAVA_BUCKET), false);
 
         helper.succeedWhen(() -> {
@@ -53,7 +55,7 @@ public class GeneratorGameTests {
     public static void combustionFuelIsNotExtractable(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, VoltaicGenerators.COMBUSTION_GENERATOR.get());
-        CombustionGeneratorBlockEntity generator = helper.getBlockEntity(pos);
+        CombustionGeneratorBlockEntity generator = be(helper, pos);
         generator.getItemHandler(null).insertItem(0, new ItemStack(Items.COAL, 8), false);
         helper.assertTrue(generator.getItemHandler(null).extractItem(0, 8, true).isEmpty(), "fuel could be pulled out");
         helper.succeed();
@@ -67,7 +69,7 @@ public class GeneratorGameTests {
         helper.setBlock(pos.west(), Blocks.MAGMA_BLOCK);
         helper.setBlock(pos.east(), Blocks.BLUE_ICE);
         helper.succeedWhen(() -> {
-            ThermoelectricGeneratorBlockEntity generator = helper.getBlockEntity(pos);
+            ThermoelectricGeneratorBlockEntity generator = be(helper, pos);
             helper.assertTrue(generator.getEnergyStored() > 0, "no energy generated");
         });
     }
@@ -77,15 +79,16 @@ public class GeneratorGameTests {
     public static void fluidGeneratorBurnsLava(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, VoltaicGenerators.FLUID_GENERATOR.get());
-        IFluidHandler pipe = helper.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, helper.absolutePos(pos), Direction.UP);
+        IFluidHandler pipe = helper.getLevel().getBlockEntity(helper.absolutePos(pos))
+                .getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.UP).orElse(null);
         helper.assertTrue(pipe != null, "no fluid capability on top");
-        helper.assertValueEqual(pipe.fill(new FluidStack(Fluids.WATER, 1_000), IFluidHandler.FluidAction.EXECUTE), 0,
+        assertEq(helper, pipe.fill(new FluidStack(Fluids.WATER, 1_000), IFluidHandler.FluidAction.EXECUTE), 0,
                 "water accepted as fuel");
-        helper.assertValueEqual(pipe.fill(new FluidStack(Fluids.LAVA, 1_000), IFluidHandler.FluidAction.EXECUTE), 1_000,
+        assertEq(helper, pipe.fill(new FluidStack(Fluids.LAVA, 1_000), IFluidHandler.FluidAction.EXECUTE), 1_000,
                 "lava accepted");
         helper.runAfterDelay(20, () -> {
-            FluidGeneratorBlockEntity generator = helper.getBlockEntity(pos);
-            helper.assertValueEqual(generator.getCurrentRate(), 80, "FE/t");
+            FluidGeneratorBlockEntity generator = be(helper, pos);
+            assertEq(helper, generator.getCurrentRate(), 80, "FE/t");
             int energy = generator.getEnergyStored();
             int burned = 1_000 - generator.getTank().getFluidAmount();
             helper.assertTrue(energy >= 20 * 80 - 80 && energy <= 21 * 80, "energy after 20 ticks: " + energy);
@@ -100,7 +103,7 @@ public class GeneratorGameTests {
     public static void fluidGeneratorEmptiesBuckets(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, VoltaicGenerators.FLUID_GENERATOR.get());
-        FluidGeneratorBlockEntity generator = helper.getBlockEntity(pos);
+        FluidGeneratorBlockEntity generator = be(helper, pos);
         generator.getMenuItemHandler().insertItem(FluidGeneratorBlockEntity.SLOT_IN, new ItemStack(Items.LAVA_BUCKET), false);
         helper.succeedWhen(() -> {
             helper.assertTrue(generator.getMenuItemHandler().getStackInSlot(FluidGeneratorBlockEntity.SLOT_OUT).is(Items.BUCKET),
@@ -114,9 +117,9 @@ public class GeneratorGameTests {
     public static void combustionBurnTimeIsScaled(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, VoltaicGenerators.COMBUSTION_GENERATOR.get());
-        CombustionGeneratorBlockEntity generator = helper.getBlockEntity(pos);
+        CombustionGeneratorBlockEntity generator = be(helper, pos);
         generator.getMenuItemHandler().insertItem(0, new ItemStack(Items.COAL), false);
-        helper.succeedWhen(() -> helper.assertValueEqual(generator.getMaxBurnTime(), 800, "coal burn time"));
+        helper.succeedWhen(() -> assertEq(helper, generator.getMaxBurnTime(), 800, "coal burn time"));
     }
 
     /** The fuel slot takes one container at a time, and the last rate survives a save and load. */
@@ -124,15 +127,15 @@ public class GeneratorGameTests {
     public static void fluidGeneratorInSlotLimitAndSavesLastRate(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, VoltaicGenerators.FLUID_GENERATOR.get());
-        FluidGeneratorBlockEntity generator = helper.getBlockEntity(pos);
-        helper.assertValueEqual(generator.getMenuItemHandler().getSlotLimit(FluidGeneratorBlockEntity.SLOT_IN), 1,
+        FluidGeneratorBlockEntity generator = be(helper, pos);
+        assertEq(helper, generator.getMenuItemHandler().getSlotLimit(FluidGeneratorBlockEntity.SLOT_IN), 1,
                 "fuel container slot limit");
 
         CompoundTag tag = new CompoundTag();
         tag.putInt("LastRate", 123);
-        generator.loadWithComponents(tag, helper.getLevel().registryAccess());
-        CompoundTag saved = generator.saveWithoutMetadata(helper.getLevel().registryAccess());
-        helper.assertValueEqual(saved.getInt("LastRate"), 123, "LastRate after a save/load round trip");
+        generator.load(tag);
+        CompoundTag saved = generator.saveWithoutMetadata();
+        assertEq(helper, saved.getInt("LastRate"), 123, "LastRate after a save/load round trip");
         helper.succeed();
     }
 
@@ -142,11 +145,11 @@ public class GeneratorGameTests {
         BlockPos pos = new BlockPos(3, 2, 3);
         helper.setBlock(pos, VoltaicGenerators.THERMOELECTRIC_GENERATOR.get());
         BlockPos abs = helper.absolutePos(pos);
-        ThermoelectricGeneratorBlockEntity generator = helper.getBlockEntity(pos);
+        ThermoelectricGeneratorBlockEntity generator = be(helper, pos);
         helper.setBlock(pos.east(), Blocks.BLUE_ICE);
 
         helper.setBlock(pos.west(), Blocks.CAMPFIRE.defaultBlockState().setValue(BlockStateProperties.LIT, false));
-        helper.assertValueEqual(generator.calculateGenerationRate(helper.getLevel(), abs, false), 0, "unlit campfire heat");
+        assertEq(helper, generator.calculateGenerationRate(helper.getLevel(), abs, false), 0, "unlit campfire heat");
 
         helper.setBlock(pos.west(), Blocks.CAMPFIRE.defaultBlockState().setValue(BlockStateProperties.LIT, true));
         helper.assertTrue(generator.calculateGenerationRate(helper.getLevel(), abs, false) > 0, "lit campfire gives no heat");

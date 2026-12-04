@@ -16,28 +16,17 @@ import com.voltaicdynamics.machines.client.PulverizerScreen;
 import com.voltaicdynamics.power.VoltaicPower;
 import com.voltaicdynamics.power.client.AccumulatorScreen;
 
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
-import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
-import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
+import net.minecraftforge.client.event.RegisterColorHandlersEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
-@EventBusSubscriber(modid = VoltaicDynamics.MOD_ID, value = Dist.CLIENT)
+@Mod.EventBusSubscriber(modid = VoltaicDynamics.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class ClientModEvents {
-
-    @SubscribeEvent
-    public static void registerScreens(RegisterMenuScreensEvent event) {
-        event.register(VoltaicGenerators.COMBUSTION_GENERATOR_MENU.get(), CombustionGeneratorScreen::new);
-        event.register(VoltaicGenerators.FLUID_GENERATOR_MENU.get(), FluidGeneratorScreen::new);
-        event.register(VoltaicPower.ACCUMULATOR_MENU.get(), AccumulatorScreen::new);
-        event.register(VoltaicMachines.ELECTRIC_FURNACE_MENU.get(), ElectricFurnaceScreen::new);
-        event.register(VoltaicMachines.ALLOY_SMELTER_MENU.get(), AlloySmelterScreen::new);
-        event.register(VoltaicMachines.PULVERIZER_MENU.get(), PulverizerScreen::new);
-        event.register(VoltaicLogistics.FLUID_TANK_MENU.get(), FluidTankScreen::new);
-    }
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
@@ -46,7 +35,16 @@ public class ClientModEvents {
 
     @SubscribeEvent
     public static void clientSetup(FMLClientSetupEvent event) {
-        event.enqueueWork(FluidTankItemRendering::registerFillProperty);
+        event.enqueueWork(() -> {
+            MenuScreens.register(VoltaicGenerators.COMBUSTION_GENERATOR_MENU.get(), CombustionGeneratorScreen::new);
+            MenuScreens.register(VoltaicGenerators.FLUID_GENERATOR_MENU.get(), FluidGeneratorScreen::new);
+            MenuScreens.register(VoltaicPower.ACCUMULATOR_MENU.get(), AccumulatorScreen::new);
+            MenuScreens.register(VoltaicMachines.ELECTRIC_FURNACE_MENU.get(), ElectricFurnaceScreen::new);
+            MenuScreens.register(VoltaicMachines.ALLOY_SMELTER_MENU.get(), AlloySmelterScreen::new);
+            MenuScreens.register(VoltaicMachines.PULVERIZER_MENU.get(), PulverizerScreen::new);
+            MenuScreens.register(VoltaicLogistics.FLUID_TANK_MENU.get(), FluidTankScreen::new);
+            FluidTankItemRendering.registerFillProperty();
+        });
     }
 
     /** Screen layouts (assets/<mod>/screens/*.json), reloaded with F3+T. */

@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "B": {
+      "item": "minecraft:bucket"
+    },
+    "C": {
+      "tag": "forge:ingots/copper"
+    },
+    "G": {
+      "tag": "forge:ingots/voltaic"
+    },
+    "I": {
+      "tag": "forge:ingots/iron"
+    },
+    "T": {
+      "item": "voltaicdynamics:thermopile_core"
+    }
+  },
+  "pattern": [
+    "ICI",
+    "GTG",
+    "IBI"
+  ],
+  "result": {
+    "item": "voltaicdynamics:thermoelectric_generator"
+  },
+  "show_notification": true
+}

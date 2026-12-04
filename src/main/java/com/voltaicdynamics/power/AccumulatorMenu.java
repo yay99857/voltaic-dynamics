@@ -3,7 +3,7 @@ package com.voltaicdynamics.power;
 import com.voltaicdynamics.core.menu.MachineMenu;
 import com.voltaicdynamics.core.menu.SyncedInt;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.*;
@@ -20,7 +20,7 @@ public class AccumulatorMenu extends MachineMenu {
     private final SyncedInt maxTransfer;
     private final SyncedInt tier;
 
-    public AccumulatorMenu(int containerId, Inventory inv, RegistryFriendlyByteBuf extraData) {
+    public AccumulatorMenu(int containerId, Inventory inv, FriendlyByteBuf extraData) {
         this(containerId, inv, inv.player.level().getBlockEntity(extraData.readBlockPos()));
     }
 

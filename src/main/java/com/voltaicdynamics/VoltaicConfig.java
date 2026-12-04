@@ -1,63 +1,63 @@
 package com.voltaicdynamics;
 
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec;
 
 /**
  * Server config (per world, synced to clients). Every value has a safe default that is
  * returned while the config is not loaded yet (main menu, creative tab search, datagen).
  */
 public final class VoltaicConfig {
-    public static final ModConfigSpec SPEC;
+    public static final ForgeConfigSpec SPEC;
 
-    public static final ModConfigSpec.IntValue THERMO_MAX_GENERATION;
-    public static final ModConfigSpec.IntValue THERMO_CAPACITY;
-    public static final ModConfigSpec.DoubleValue THERMO_WEAR_CHANCE;
+    public static final ForgeConfigSpec.IntValue THERMO_MAX_GENERATION;
+    public static final ForgeConfigSpec.IntValue THERMO_CAPACITY;
+    public static final ForgeConfigSpec.DoubleValue THERMO_WEAR_CHANCE;
 
-    public static final ModConfigSpec.IntValue COMBUSTION_GENERATION;
-    public static final ModConfigSpec.IntValue COMBUSTION_CAPACITY;
-    public static final ModConfigSpec.DoubleValue COMBUSTION_BURN_TIME_MULTIPLIER;
-    public static final ModConfigSpec.IntValue FLUID_GEN_CAPACITY;
-    public static final ModConfigSpec.IntValue FLUID_GEN_TANK;
+    public static final ForgeConfigSpec.IntValue COMBUSTION_GENERATION;
+    public static final ForgeConfigSpec.IntValue COMBUSTION_CAPACITY;
+    public static final ForgeConfigSpec.DoubleValue COMBUSTION_BURN_TIME_MULTIPLIER;
+    public static final ForgeConfigSpec.IntValue FLUID_GEN_CAPACITY;
+    public static final ForgeConfigSpec.IntValue FLUID_GEN_TANK;
 
-    public static final ModConfigSpec.IntValue FURNACE_ENERGY_PER_TICK;
-    public static final ModConfigSpec.IntValue FURNACE_TICKS_PER_ITEM;
-    public static final ModConfigSpec.IntValue FURNACE_CAPACITY;
+    public static final ForgeConfigSpec.IntValue FURNACE_ENERGY_PER_TICK;
+    public static final ForgeConfigSpec.IntValue FURNACE_TICKS_PER_ITEM;
+    public static final ForgeConfigSpec.IntValue FURNACE_CAPACITY;
 
-    public static final ModConfigSpec.IntValue ALLOY_ENERGY_PER_TICK;
-    public static final ModConfigSpec.DoubleValue ALLOY_TIME_MULTIPLIER;
-    public static final ModConfigSpec.IntValue ALLOY_CAPACITY;
-    public static final ModConfigSpec.IntValue PULVERIZER_ENERGY_PER_TICK;
-    public static final ModConfigSpec.DoubleValue PULVERIZER_TIME_MULTIPLIER;
-    public static final ModConfigSpec.IntValue PULVERIZER_CAPACITY;
+    public static final ForgeConfigSpec.IntValue ALLOY_ENERGY_PER_TICK;
+    public static final ForgeConfigSpec.DoubleValue ALLOY_TIME_MULTIPLIER;
+    public static final ForgeConfigSpec.IntValue ALLOY_CAPACITY;
+    public static final ForgeConfigSpec.IntValue PULVERIZER_ENERGY_PER_TICK;
+    public static final ForgeConfigSpec.DoubleValue PULVERIZER_TIME_MULTIPLIER;
+    public static final ForgeConfigSpec.IntValue PULVERIZER_CAPACITY;
 
-    public static final ModConfigSpec.IntValue TANK_CAPACITY;
-    public static final ModConfigSpec.IntValue TANK_EJECT_RATE;
+    public static final ForgeConfigSpec.IntValue TANK_CAPACITY;
+    public static final ForgeConfigSpec.IntValue TANK_EJECT_RATE;
 
-    public static final ModConfigSpec.IntValue ITEM_CABLE_ITEMS;
-    public static final ModConfigSpec.IntValue ITEM_CABLE_INTERVAL;
-    public static final ModConfigSpec.IntValue FLUID_CABLE_RATE;
+    public static final ForgeConfigSpec.IntValue ITEM_CABLE_ITEMS;
+    public static final ForgeConfigSpec.IntValue ITEM_CABLE_INTERVAL;
+    public static final ForgeConfigSpec.IntValue FLUID_CABLE_RATE;
 
-    public static final ModConfigSpec.IntValue BASIC_CELL_CAPACITY;
-    public static final ModConfigSpec.IntValue BASIC_CELL_TRANSFER;
-    public static final ModConfigSpec.IntValue ADVANCED_CELL_CAPACITY;
-    public static final ModConfigSpec.IntValue ADVANCED_CELL_TRANSFER;
-    public static final ModConfigSpec.IntValue ELITE_CELL_CAPACITY;
-    public static final ModConfigSpec.IntValue ELITE_CELL_TRANSFER;
-    public static final ModConfigSpec.IntValue ULTIMATE_CELL_CAPACITY;
-    public static final ModConfigSpec.IntValue ULTIMATE_CELL_TRANSFER;
-    public static final ModConfigSpec.IntValue CREATIVE_CELL_TRANSFER;
+    public static final ForgeConfigSpec.IntValue BASIC_CELL_CAPACITY;
+    public static final ForgeConfigSpec.IntValue BASIC_CELL_TRANSFER;
+    public static final ForgeConfigSpec.IntValue ADVANCED_CELL_CAPACITY;
+    public static final ForgeConfigSpec.IntValue ADVANCED_CELL_TRANSFER;
+    public static final ForgeConfigSpec.IntValue ELITE_CELL_CAPACITY;
+    public static final ForgeConfigSpec.IntValue ELITE_CELL_TRANSFER;
+    public static final ForgeConfigSpec.IntValue ULTIMATE_CELL_CAPACITY;
+    public static final ForgeConfigSpec.IntValue ULTIMATE_CELL_TRANSFER;
+    public static final ForgeConfigSpec.IntValue CREATIVE_CELL_TRANSFER;
 
-    public static final ModConfigSpec.IntValue ADVANCED_MACHINE_PARALLEL;
-    public static final ModConfigSpec.IntValue ELITE_MACHINE_PARALLEL;
-    public static final ModConfigSpec.IntValue ULTIMATE_MACHINE_PARALLEL;
+    public static final ForgeConfigSpec.IntValue ADVANCED_MACHINE_PARALLEL;
+    public static final ForgeConfigSpec.IntValue ELITE_MACHINE_PARALLEL;
+    public static final ForgeConfigSpec.IntValue ULTIMATE_MACHINE_PARALLEL;
 
-    public static final ModConfigSpec.IntValue CABLE_TRANSFER;
+    public static final ForgeConfigSpec.IntValue CABLE_TRANSFER;
 
-    public static final ModConfigSpec.IntValue CAPACITOR_CAPACITY;
-    public static final ModConfigSpec.IntValue CAPACITOR_TRANSFER;
+    public static final ForgeConfigSpec.IntValue CAPACITOR_CAPACITY;
+    public static final ForgeConfigSpec.IntValue CAPACITOR_TRANSFER;
 
     static {
-        ModConfigSpec.Builder b = new ModConfigSpec.Builder();
+        ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
 
         b.push("thermoelectric_generator");
         THERMO_MAX_GENERATION = b.comment("Maximum FE/t a single Thermoelectric Generator can produce.")
@@ -173,11 +173,11 @@ public final class VoltaicConfig {
     private VoltaicConfig() {
     }
 
-    public static int get(ModConfigSpec.IntValue value) {
-        return SPEC.isLoaded() ? value.getAsInt() : value.getDefault();
+    public static int get(ForgeConfigSpec.IntValue value) {
+        return SPEC.isLoaded() ? value.get() : value.getDefault();
     }
 
-    public static double get(ModConfigSpec.DoubleValue value) {
-        return SPEC.isLoaded() ? value.getAsDouble() : value.getDefault();
+    public static double get(ForgeConfigSpec.DoubleValue value) {
+        return SPEC.isLoaded() ? value.get() : value.getDefault();
     }
 }

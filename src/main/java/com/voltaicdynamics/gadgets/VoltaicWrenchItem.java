@@ -23,8 +23,9 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.BlockEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.level.BlockEvent;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -96,7 +97,7 @@ public class VoltaicWrenchItem extends Item {
     private static boolean dismantle(ServerLevel level, BlockPos pos, BlockState state, Player player, ItemStack wrench) {
         // Fire the break event so claim/protection mods can refuse the removal.
         BlockEvent.BreakEvent event = new BlockEvent.BreakEvent(level, pos, state, player);
-        NeoForge.EVENT_BUS.post(event);
+        MinecraftForge.EVENT_BUS.post(event);
         if (event.isCanceled()) return false;
         BlockEntity be = level.getBlockEntity(pos);
         List<ItemStack> drops = Block.getDrops(state, level, pos, be, player, wrench);
@@ -109,7 +110,7 @@ public class VoltaicWrenchItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("tooltip.voltaicdynamics.voltaic_wrench.rotate").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.voltaicdynamics.voltaic_wrench.cable").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.voltaicdynamics.voltaic_wrench.dismantle").withStyle(ChatFormatting.GRAY));

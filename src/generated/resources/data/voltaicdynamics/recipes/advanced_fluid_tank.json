@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "tag": "voltaicdynamics:alloys/galvanic"
+    },
+    "G": {
+      "tag": "forge:glass"
+    },
+    "T": {
+      "item": "voltaicdynamics:fluid_tank"
+    }
+  },
+  "pattern": [
+    "AGA",
+    "GTG",
+    "AGA"
+  ],
+  "result": {
+    "item": "voltaicdynamics:advanced_fluid_tank"
+  },
+  "show_notification": true
+}

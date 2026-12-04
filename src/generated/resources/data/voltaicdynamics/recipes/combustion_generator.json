@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "F": {
+      "item": "minecraft:furnace"
+    },
+    "G": {
+      "tag": "forge:ingots/voltaic"
+    },
+    "I": {
+      "tag": "forge:ingots/iron"
+    },
+    "V": {
+      "tag": "forge:ingots/copper"
+    }
+  },
+  "pattern": [
+    "III",
+    "IFI",
+    "GVG"
+  ],
+  "result": {
+    "item": "voltaicdynamics:combustion_generator"
+  },
+  "show_notification": true
+}

@@ -8,8 +8,8 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.tags.ItemTagsProvider;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.common.Tags;
-import net.neoforged.neoforge.common.data.ExistingFileHelper;
+import net.minecraftforge.common.Tags;
+import net.minecraftforge.common.data.ExistingFileHelper;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -25,7 +25,7 @@ public class ModItemTagsProvider extends ItemTagsProvider {
         tag(ModTags.ALLOYS_GALVANIC).add(VoltaicCore.GALVANIC_ALLOY.get());
         tag(ModTags.DUSTS_VOLTAIC).add(VoltaicCore.VOLTAIC_DUST.get());
 
-        tag(Tags.Items.TOOLS_WRENCH).add(VoltaicGadgets.VOLTAIC_WRENCH.get());
+        tag(ModTags.TOOLS_WRENCH).add(VoltaicGadgets.VOLTAIC_WRENCH.get());
         tag(Tags.Items.INGOTS).addTag(ModTags.INGOTS_VOLTAIC);
         tag(ModTags.DUSTS_IRON).add(VoltaicCore.IRON_DUST.get());
         tag(ModTags.DUSTS_COPPER).add(VoltaicCore.COPPER_DUST.get());

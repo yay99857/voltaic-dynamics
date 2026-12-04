@@ -1,5 +1,7 @@
 package com.voltaicdynamics.gametest;
 
+import static com.voltaicdynamics.gametest.GameTestSupport.*;
+
 import com.voltaicdynamics.VoltaicDynamics;
 import com.voltaicdynamics.generators.CombustionGeneratorBlockEntity;
 import com.voltaicdynamics.generators.VoltaicGenerators;
@@ -12,7 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.minecraftforge.items.IItemHandler;
 import com.voltaicdynamics.logistics.ConnectionType;
 import com.voltaicdynamics.logistics.FluidTankBlockEntity;
 import com.voltaicdynamics.logistics.LogisticsCableBlock;
@@ -20,9 +22,9 @@ import com.voltaicdynamics.logistics.VoltaicLogistics;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -30,9 +32,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 import static com.voltaicdynamics.gametest.GameTestSupport.EMPTY;
 import static com.voltaicdynamics.gametest.GameTestSupport.power;
@@ -45,7 +47,7 @@ import static com.voltaicdynamics.gametest.GameTestSupport.storageOf;
 @GameTestHolder(VoltaicDynamics.MOD_ID)
 @PrefixGameTestTemplate(false)
 public class CompatGameTests {
-    private static final ResourceLocation MEKANISM_CABLE = ResourceLocation.fromNamespaceAndPath("mekanism", "basic_universal_cable");
+    private static final ResourceLocation MEKANISM_CABLE = new ResourceLocation("mekanism", "basic_universal_cable");
 
     private static boolean placeMekanismCables(GameTestHelper helper, int fromX, int toX) {
         if (!ModList.get().isLoaded("mekanism")) return false;
@@ -68,9 +70,9 @@ public class CompatGameTests {
             helper.succeed();
             return;
         }
-        storageOf(helper.getBlockEntity(cellPos)).setEnergy(500_000);
+        storageOf(be(helper, cellPos)).setEnergy(500_000);
         helper.succeedWhen(() -> {
-            ElectricFurnaceBlockEntity furnace = helper.getBlockEntity(furnacePos);
+            ElectricFurnaceBlockEntity furnace = be(helper, furnacePos);
             helper.assertTrue(furnace.getEnergyStored() > 0, "furnace got no energy through the Mekanism cable");
         });
     }
@@ -89,11 +91,11 @@ public class CompatGameTests {
             helper.succeed();
             return;
         }
-        CombustionGeneratorBlockEntity generator = helper.getBlockEntity(generatorPos);
+        CombustionGeneratorBlockEntity generator = be(helper, generatorPos);
         generator.getMenuItemHandler().insertItem(0, new ItemStack(Items.COAL_BLOCK), false);
 
         helper.succeedWhen(() -> {
-            AccumulatorBlockEntity cell = helper.getBlockEntity(cellPos);
+            AccumulatorBlockEntity cell = be(helper, cellPos);
             // Well above what the cables buffer: the cell keeps the energy instead of handing it back.
             helper.assertTrue(cell.getEnergyStored() > 5_000, "accumulator holds only " + cell.getEnergyStored() + " FE");
         });
@@ -112,7 +114,7 @@ public class CompatGameTests {
         BlockPos mekTank = new BlockPos(1, 1, 2);
         BlockPos ourTank = new BlockPos(3, 1, 2);
         BlockPos[] cables = {new BlockPos(1, 2, 2), new BlockPos(2, 2, 2), new BlockPos(3, 2, 2)};
-        helper.setBlock(mekTank, BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("mekanism", "basic_fluid_tank")));
+        helper.setBlock(mekTank, BuiltInRegistries.BLOCK.get(new ResourceLocation("mekanism", "basic_fluid_tank")));
         helper.setBlock(ourTank, VoltaicLogistics.FLUID_TANK.get());
         for (BlockPos cable : cables) helper.setBlock(cable, VoltaicLogistics.FLUID_CABLE.get());
         for (BlockPos rel : cables) {
@@ -125,14 +127,14 @@ public class CompatGameTests {
                 .setValue(LogisticsCableBlock.property(Direction.DOWN), ConnectionType.PULL), Block.UPDATE_ALL);
 
         // Mekanism's tank refuses fills without a side.
-        IFluidHandler mekanism = helper.getLevel().getCapability(Capabilities.FluidHandler.BLOCK,
-                helper.absolutePos(mekTank), Direction.DOWN);
+        IFluidHandler mekanism = helper.getLevel().getBlockEntity(helper.absolutePos(mekTank))
+                .getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.DOWN).orElse(null);
         helper.assertTrue(mekanism != null, "Mekanism tank has no fluid capability");
         mekanism.fill(new FluidStack(Fluids.WATER, 8_000), IFluidHandler.FluidAction.EXECUTE);
 
         helper.succeedWhen(() -> {
-            FluidTankBlockEntity tank = helper.getBlockEntity(ourTank);
-            helper.assertValueEqual(tank.getFluid().getAmount(), 8_000, "water pulled into our tank");
+            FluidTankBlockEntity tank = be(helper, ourTank);
+            assertEq(helper, tank.getFluid().getAmount(), 8_000, "water pulled into our tank");
         });
     }
 
@@ -145,17 +147,17 @@ public class CompatGameTests {
         }
         BlockPos ourTank = new BlockPos(2, 2, 2);
         BlockPos mekTank = new BlockPos(2, 1, 2);
-        helper.setBlock(mekTank, BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("mekanism", "basic_fluid_tank")));
+        helper.setBlock(mekTank, BuiltInRegistries.BLOCK.get(new ResourceLocation("mekanism", "basic_fluid_tank")));
         helper.setBlock(ourTank, VoltaicLogistics.FLUID_TANK.get());
-        FluidTankBlockEntity tank = helper.getBlockEntity(ourTank);
+        FluidTankBlockEntity tank = be(helper, ourTank);
         tank.getTank().fill(new FluidStack(Fluids.WATER, 4_000), IFluidHandler.FluidAction.EXECUTE);
         tank.getSideConfig().setEject(TransferType.FLUID, true);
         tank.onSideConfigChanged();
 
         helper.succeedWhen(() -> {
-            IFluidHandler mekanism = helper.getLevel().getCapability(Capabilities.FluidHandler.BLOCK,
-                    helper.absolutePos(mekTank), Direction.UP);
-            helper.assertValueEqual(mekanism.getFluidInTank(0).getAmount(), 4_000, "water in the Mekanism tank");
+            IFluidHandler mekanism = helper.getLevel().getBlockEntity(helper.absolutePos(mekTank))
+                    .getCapability(ForgeCapabilities.FLUID_HANDLER, Direction.UP).orElse(null);
+            assertEq(helper, mekanism.getFluidInTank(0).getAmount(), 4_000, "water in the Mekanism tank");
         });
     }
 
@@ -167,19 +169,19 @@ public class CompatGameTests {
         helper.setBlock(furnacePos, VoltaicMachines.ELECTRIC_FURNACE.get());
         helper.setBlock(furnacePos.below(), Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.DOWN));
         helper.setBlock(furnacePos.below(2), Blocks.CHEST);
-        ElectricFurnaceBlockEntity furnace = helper.getBlockEntity(furnacePos);
+        ElectricFurnaceBlockEntity furnace = be(helper, furnacePos);
         power(furnace, 100_000);
-        HopperBlockEntity top = helper.getBlockEntity(furnacePos.above());
+        HopperBlockEntity top = be(helper, furnacePos.above());
         top.setItem(0, new ItemStack(Items.RAW_IRON, 2));
 
         helper.succeedWhen(() -> {
-            IItemHandler chest = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK,
-                    helper.absolutePos(furnacePos.below(2)), null);
+            IItemHandler chest = helper.getLevel().getBlockEntity(helper.absolutePos(furnacePos.below(2)))
+                    .getCapability(ForgeCapabilities.ITEM_HANDLER, null).orElse(null);
             int ingots = 0;
             for (int i = 0; i < chest.getSlots(); i++) {
                 if (chest.getStackInSlot(i).is(Items.IRON_INGOT)) ingots += chest.getStackInSlot(i).getCount();
             }
-            helper.assertValueEqual(ingots, 2, "ingots that reached the chest through the hoppers");
+            assertEq(helper, ingots, 2, "ingots that reached the chest through the hoppers");
         });
     }
 }

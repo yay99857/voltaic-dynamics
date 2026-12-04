@@ -3,6 +3,7 @@ package com.voltaicdynamics.compat.emi;
 import com.voltaicdynamics.VoltaicConfig;
 import com.voltaicdynamics.machines.AlloySmelterBlockEntity;
 import com.voltaicdynamics.machines.recipe.AlloyingRecipe;
+import com.voltaicdynamics.machines.recipe.SizedIngredient;
 
 import dev.emi.emi.api.recipe.BasicEmiRecipe;
 import dev.emi.emi.api.render.EmiTexture;
@@ -10,16 +11,12 @@ import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.WidgetHolder;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.crafting.RecipeHolder;
-import net.neoforged.neoforge.common.crafting.SizedIngredient;
 
-/** EMI page for one alloying recipe. */
 public class AlloyingEmiRecipe extends BasicEmiRecipe {
     private final int ticks;
 
-    public AlloyingEmiRecipe(RecipeHolder<AlloyingRecipe> holder) {
-        super(VoltaicEmiPlugin.ALLOYING, holder.id(), 120, 40);
-        AlloyingRecipe recipe = holder.value();
+    public AlloyingEmiRecipe(AlloyingRecipe recipe) {
+        super(VoltaicEmiPlugin.ALLOYING, recipe.getId(), 120, 40);
         for (SizedIngredient ingredient : recipe.ingredients()) {
             inputs.add(EmiIngredient.of(ingredient.ingredient(), ingredient.count()));
         }

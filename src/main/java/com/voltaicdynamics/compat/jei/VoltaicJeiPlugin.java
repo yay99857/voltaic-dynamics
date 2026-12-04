@@ -16,29 +16,31 @@ import com.voltaicdynamics.machines.PulverizerMenu;
 import com.voltaicdynamics.machines.recipe.ModRecipes;
 
 import mezz.jei.api.IModPlugin;
-import mezz.jei.api.gui.handlers.IGuiClickableArea;
-import mezz.jei.api.gui.handlers.IGuiContainerHandler;
-import mezz.jei.api.registration.IRecipeCategoryRegistration;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.Rect2i;
-import java.util.Collection;
-import java.util.List;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.RecipeTypes;
+import mezz.jei.api.constants.VanillaTypes;
+import mezz.jei.api.gui.handlers.IGuiClickableArea;
+import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
+import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.registration.IRecipeTransferRegistration;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 
-/** JEI: machines as catalysts, clickable progress areas, the "+" transfer for the furnace and info pages. */
+import java.util.Collection;
+import java.util.List;
+
 @JeiPlugin
 public class VoltaicJeiPlugin implements IModPlugin {
     @Override
     public ResourceLocation getPluginUid() {
-        return ResourceLocation.fromNamespaceAndPath(VoltaicDynamics.MOD_ID, "jei_plugin");
+        return VoltaicDynamics.id("jei_plugin");
     }
 
     @Override
@@ -49,22 +51,20 @@ public class VoltaicJeiPlugin implements IModPlugin {
 
     @Override
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
-        registration.addRecipeCatalyst(VoltaicMachines.ALLOY_SMELTER.get(), AlloyingCategory.TYPE);
-        registration.addRecipeCatalyst(VoltaicMachines.PULVERIZER.get(), CrushingCategory.TYPE);
-        registration.addRecipeCatalyst(VoltaicMachines.ELECTRIC_FURNACE.get(), RecipeTypes.SMELTING);
-        registration.addRecipeCatalyst(VoltaicGenerators.COMBUSTION_GENERATOR.get(), RecipeTypes.FUELING);
+        registration.addRecipeCatalyst(new ItemStack(VoltaicMachines.ALLOY_SMELTER.get()), AlloyingCategory.TYPE);
+        registration.addRecipeCatalyst(new ItemStack(VoltaicMachines.PULVERIZER.get()), CrushingCategory.TYPE);
+        registration.addRecipeCatalyst(new ItemStack(VoltaicMachines.ELECTRIC_FURNACE.get()), RecipeTypes.SMELTING);
+        registration.addRecipeCatalyst(new ItemStack(VoltaicGenerators.COMBUSTION_GENERATOR.get()), RecipeTypes.FUELING);
     }
 
     @Override
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
-        // Keep JEI's ingredient list clear of the side configuration tab.
         registration.addGenericGuiContainerHandler(MachineScreen.class, new IGuiContainerHandler<MachineScreen<?>>() {
             @Override
             public List<Rect2i> getGuiExtraAreas(MachineScreen<?> screen) {
                 return screen.getExtraAreas();
             }
 
-            /** Clicking the arrow or flame (as placed by the screen layout) opens the matching recipes. */
             @Override
             public Collection<IGuiClickableArea> getGuiClickableAreas(MachineScreen<?> screen, double mouseX, double mouseY) {
                 RecipeType<?> type = null;
@@ -88,13 +88,10 @@ public class VoltaicJeiPlugin implements IModPlugin {
 
     @Override
     public void registerRecipeTransferHandlers(IRecipeTransferRegistration registration) {
-        // Slot 0 = input, 1 = output, 2..37 = player inventory.
         registration.addRecipeTransferHandler(ElectricFurnaceMenu.class, VoltaicMachines.ELECTRIC_FURNACE_MENU.get(),
                 RecipeTypes.SMELTING, 0, 1, 2, 36);
-        // Slots 0..2 = inputs, 3 = output, 4..39 = player inventory.
         registration.addRecipeTransferHandler(AlloySmelterMenu.class, VoltaicMachines.ALLOY_SMELTER_MENU.get(),
                 AlloyingCategory.TYPE, 0, 3, 4, 36);
-        // Slot 0 = input, 1 = output, 2..37 = player inventory.
         registration.addRecipeTransferHandler(PulverizerMenu.class, VoltaicMachines.PULVERIZER_MENU.get(),
                 CrushingCategory.TYPE, 0, 1, 2, 36);
     }
@@ -109,7 +106,7 @@ public class VoltaicJeiPlugin implements IModPlugin {
                     List.copyOf(level.getRecipeManager().getAllRecipesFor(ModRecipes.CRUSHING.get())));
         }
         for (VoltaicInfo.Entry entry : VoltaicInfo.ENTRIES) {
-            registration.addIngredientInfo(entry.item().get(), entry.text());
+            registration.addIngredientInfo(new ItemStack(entry.item().get()), VanillaTypes.ITEM_STACK, entry.text());
         }
     }
 }

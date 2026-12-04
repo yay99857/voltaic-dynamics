@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "tag": "voltaicdynamics:alloys/galvanic"
+    },
+    "G": {
+      "tag": "forge:ingots/gold"
+    },
+    "R": {
+      "tag": "forge:storage_blocks/redstone"
+    }
+  },
+  "pattern": [
+    "GAG",
+    "ARA",
+    "GAG"
+  ],
+  "result": {
+    "item": "voltaicdynamics:advanced_tier_installer"
+  },
+  "show_notification": true
+}

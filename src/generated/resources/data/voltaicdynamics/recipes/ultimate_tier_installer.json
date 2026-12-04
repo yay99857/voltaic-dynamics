@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "tag": "voltaicdynamics:alloys/galvanic"
+    },
+    "D": {
+      "tag": "forge:gems/diamond"
+    },
+    "N": {
+      "tag": "forge:ingots/netherite"
+    },
+    "R": {
+      "tag": "forge:storage_blocks/redstone"
+    }
+  },
+  "pattern": [
+    "DND",
+    "ARA",
+    "DAD"
+  ],
+  "result": {
+    "item": "voltaicdynamics:ultimate_tier_installer"
+  },
+  "show_notification": true
+}

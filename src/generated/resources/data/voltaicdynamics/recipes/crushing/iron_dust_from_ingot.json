@@ -1,0 +1,10 @@
+{
+  "type": "voltaicdynamics:crushing",
+  "ingredient": {
+    "tag": "forge:ingots/iron"
+  },
+  "result": {
+    "item": "voltaicdynamics:iron_dust"
+  },
+  "time": 80
+}

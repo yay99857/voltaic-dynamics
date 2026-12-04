@@ -1,16 +1,18 @@
 package com.voltaicdynamics.power;
 
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.voltaicdynamics.core.item.EnergyBarHelper;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.RenderShape;
@@ -20,16 +22,12 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraftforge.network.NetworkHooks;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
 public class AccumulatorBlock extends BaseEntityBlock {
-    public static final MapCodec<AccumulatorBlock> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-            AccumulatorTier.CODEC.fieldOf("tier").forGetter(AccumulatorBlock::getTier),
-            propertiesCodec()
-    ).apply(instance, (tier, properties) -> new AccumulatorBlock(properties, tier)));
-
     private final AccumulatorTier tier;
 
     public AccumulatorBlock(BlockBehaviour.Properties properties, AccumulatorTier tier) {
@@ -42,12 +40,7 @@ public class AccumulatorBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
-    }
-
-    @Override
-    protected RenderShape getRenderShape(BlockState state) {
+    public RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;
     }
 
@@ -65,16 +58,25 @@ public class AccumulatorBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof AccumulatorBlockEntity cell) {
+            int energy = EnergyBarHelper.getEnergy(stack);
+            if (energy > 0) cell.setStoredEnergy(energy);
+        }
+    }
+
+    @Override
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof AccumulatorBlockEntity cell
                 && player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(cell, buf -> buf.writeBlockPos(pos));
+            NetworkHooks.openScreen(serverPlayer, cell, pos);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof AccumulatorBlockEntity cell) {
             cell.drops();
         }
@@ -82,12 +84,12 @@ public class AccumulatorBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected boolean hasAnalogOutputSignal(BlockState state) {
+    public boolean hasAnalogOutputSignal(BlockState state) {
         return true;
     }
 
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+    public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
         if (level.getBlockEntity(pos) instanceof AccumulatorBlockEntity cell) {
             return cell.getComparatorSignal();
         }
@@ -95,7 +97,7 @@ public class AccumulatorBlock extends BaseEntityBlock {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, @Nullable BlockGetter level, List<Component> tooltip, TooltipFlag flag) {
         if (tier.isCreative()) {
             tooltip.add(Component.translatable("tooltip.voltaicdynamics.accumulator.creative",
                     String.format("%,d", tier.transfer())).withStyle(tier.color()));

@@ -1,5 +1,7 @@
 package com.voltaicdynamics.gametest;
 
+import static com.voltaicdynamics.gametest.GameTestSupport.*;
+
 import com.voltaicdynamics.VoltaicDynamics;
 import com.voltaicdynamics.core.ModDataComponents;
 import com.voltaicdynamics.core.sideconfig.IoMode;
@@ -19,8 +21,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import java.util.List;
 
 import static com.voltaicdynamics.gametest.GameTestSupport.EMPTY;
@@ -38,7 +40,7 @@ public class PowerGameTests {
     public static void accumulatorKeepsChargeWhenBroken(GameTestHelper helper) {
         BlockPos pos = new BlockPos(2, 1, 2);
         helper.setBlock(pos, VoltaicPower.BASIC_ACCUMULATOR.get());
-        AccumulatorBlockEntity cell = helper.getBlockEntity(pos);
+        AccumulatorBlockEntity cell = be(helper, pos);
         storageOf(cell).setEnergy(123_456);
 
         helper.getLevel().destroyBlock(helper.absolutePos(pos), true);
@@ -46,14 +48,15 @@ public class PowerGameTests {
         List<ItemEntity> drops = helper.getEntities(EntityType.ITEM, pos, 2.0);
         helper.assertTrue(drops.size() == 1, "expected one drop, got " + drops.size());
         ItemStack dropped = drops.get(0).getItem();
-        helper.assertTrue(dropped.is(VoltaicPower.BASIC_ACCUMULATOR.asItem()), "dropped " + dropped);
-        helper.assertValueEqual(dropped.get(ModDataComponents.ENERGY.get()), 123_456, "energy on the dropped cell");
+        helper.assertTrue(dropped.is(VoltaicPower.BASIC_ACCUMULATOR.get().asItem()), "dropped " + dropped);
+        assertEq(helper, ModDataComponents.getEnergy(dropped), 123_456, "energy on the dropped cell");
 
         BlockPos placed = new BlockPos(5, 1, 5);
         helper.setBlock(placed, VoltaicPower.BASIC_ACCUMULATOR.get());
-        AccumulatorBlockEntity replaced = helper.getBlockEntity(placed);
-        replaced.applyComponentsFromItemStack(dropped);
-        helper.assertValueEqual(replaced.getEnergyStored(), 123_456, "energy after placing the cell again");
+        VoltaicPower.BASIC_ACCUMULATOR.get().setPlacedBy(helper.getLevel(), helper.absolutePos(placed),
+                helper.getBlockState(placed), null, dropped);
+        AccumulatorBlockEntity replaced = be(helper, placed);
+        assertEq(helper, replaced.getEnergyStored(), 123_456, "energy after placing the cell again");
         helper.succeed();
     }
 
@@ -65,13 +68,13 @@ public class PowerGameTests {
         // The empty cell is placed (and so ticks) first: a bounce would leave energy in it at the end of each tick.
         helper.setBlock(empty, VoltaicPower.BASIC_ACCUMULATOR.get());
         helper.setBlock(full, VoltaicPower.BASIC_ACCUMULATOR.get());
-        storageOf(helper.getBlockEntity(full)).setEnergy(500_000);
+        storageOf(be(helper, full)).setEnergy(500_000);
 
         helper.runAfterDelay(20, () -> {
-            AccumulatorBlockEntity a = helper.getBlockEntity(full);
-            AccumulatorBlockEntity b = helper.getBlockEntity(empty);
-            helper.assertValueEqual(b.getEnergyStored(), 0, "energy that leaked into the second cell");
-            helper.assertValueEqual(a.getEnergyStored(), 500_000, "energy left in the first cell");
+            AccumulatorBlockEntity a = be(helper, full);
+            AccumulatorBlockEntity b = be(helper, empty);
+            assertEq(helper, b.getEnergyStored(), 0, "energy that leaked into the second cell");
+            assertEq(helper, a.getEnergyStored(), 500_000, "energy left in the first cell");
             helper.succeed();
         });
     }
@@ -84,11 +87,11 @@ public class PowerGameTests {
         helper.setBlock(sink, VoltaicPower.BASIC_ACCUMULATOR.get());
         for (int x = 2; x <= 4; x++) helper.setBlock(new BlockPos(x, 1, 2), VoltaicPower.VOLTAIC_CABLE.get());
         helper.setBlock(source, VoltaicPower.BASIC_ACCUMULATOR.get());
-        storageOf(helper.getBlockEntity(source)).setEnergy(500_000);
+        storageOf(be(helper, source)).setEnergy(500_000);
 
         helper.runAfterDelay(20, () -> {
-            AccumulatorBlockEntity b = helper.getBlockEntity(sink);
-            helper.assertValueEqual(b.getEnergyStored(), 0, "energy that reached the second cell");
+            AccumulatorBlockEntity b = be(helper, sink);
+            assertEq(helper, b.getEnergyStored(), 0, "energy that reached the second cell");
             helper.succeed();
         });
     }
@@ -101,10 +104,10 @@ public class PowerGameTests {
         helper.setBlock(source, VoltaicPower.BASIC_ACCUMULATOR.get());
         for (int x = 2; x <= 4; x++) helper.setBlock(new BlockPos(x, 1, 2), VoltaicPower.VOLTAIC_CABLE.get());
         helper.setBlock(furnacePos, VoltaicMachines.ELECTRIC_FURNACE.get());
-        storageOf(helper.getBlockEntity(source)).setEnergy(500_000);
+        storageOf(be(helper, source)).setEnergy(500_000);
 
         helper.succeedWhen(() -> {
-            ElectricFurnaceBlockEntity furnace = helper.getBlockEntity(furnacePos);
+            ElectricFurnaceBlockEntity furnace = be(helper, furnacePos);
             helper.assertTrue(furnace.getEnergyStored() > 0, "furnace has no energy yet");
         });
     }
@@ -118,11 +121,11 @@ public class PowerGameTests {
         helper.setBlock(new BlockPos(2, 1, 2), VoltaicPower.VOLTAIC_CABLE.get());
         helper.setBlock(new BlockPos(3, 1, 2), VoltaicPower.VOLTAIC_CABLE.get());
         helper.setBlock(cellPos, VoltaicPower.BASIC_ACCUMULATOR.get());
-        CombustionGeneratorBlockEntity generator = helper.getBlockEntity(generatorPos);
+        CombustionGeneratorBlockEntity generator = be(helper, generatorPos);
         generator.getMenuItemHandler().insertItem(0, new ItemStack(Items.COAL), false);
 
         helper.succeedWhen(() -> {
-            AccumulatorBlockEntity cell = helper.getBlockEntity(cellPos);
+            AccumulatorBlockEntity cell = be(helper, cellPos);
             helper.assertTrue(cell.getEnergyStored() > 0, "cell has not been charged yet");
         });
     }
@@ -168,7 +171,7 @@ public class PowerGameTests {
         }
         helper.setBlock(join.south(), VoltaicPower.CREATIVE_ACCUMULATOR.get());
         helper.setBlock(furnacePos, VoltaicMachines.ELECTRIC_FURNACE.get());
-        ElectricFurnaceBlockEntity furnace = helper.getBlockEntity(furnacePos);
+        ElectricFurnaceBlockEntity furnace = be(helper, furnacePos);
         furnace.getSideConfig().set(TransferType.ENERGY, RelativeSide.of(furnace.getFacing(), disabledFace), IoMode.NONE);
         furnace.onSideConfigChanged();
         return furnace;

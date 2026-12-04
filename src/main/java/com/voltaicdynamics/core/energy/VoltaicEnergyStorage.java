@@ -1,13 +1,8 @@
 package com.voltaicdynamics.core.energy;
 
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.neoforged.neoforge.energy.EnergyStorage;
+import net.minecraftforge.energy.EnergyStorage;
 
-/**
- * FE buffer with a change callback. {@link #generateEnergy} and {@link #consumeEnergy} are the
- * machine's own internal operations and ignore the external receive/extract limits.
- */
 public class VoltaicEnergyStorage extends EnergyStorage {
     private final Runnable onContentsChanged;
 
@@ -71,13 +66,13 @@ public class VoltaicEnergyStorage extends EnergyStorage {
         if (onContentsChanged != null) onContentsChanged.run();
     }
 
-    public CompoundTag serializeNBT(HolderLookup.Provider registries) {
+    public CompoundTag saveTag() {
         CompoundTag tag = new CompoundTag();
         tag.putInt("Energy", energy);
         return tag;
     }
 
-    public void deserializeNBT(HolderLookup.Provider registries, CompoundTag tag) {
+    public void loadTag(CompoundTag tag) {
         if (tag.contains("Energy")) {
             energy = Math.max(0, Math.min(tag.getInt("Energy"), capacity));
         }

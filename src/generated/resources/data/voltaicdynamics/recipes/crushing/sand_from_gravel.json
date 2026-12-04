@@ -1,0 +1,10 @@
+{
+  "type": "voltaicdynamics:crushing",
+  "ingredient": {
+    "tag": "forge:gravel"
+  },
+  "result": {
+    "item": "minecraft:sand"
+  },
+  "time": 60
+}

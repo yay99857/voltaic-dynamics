@@ -5,7 +5,7 @@ import com.voltaicdynamics.VoltaicConfig;
 import com.mojang.serialization.Codec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.util.StringRepresentable;
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec;
 import org.jetbrains.annotations.Nullable;
 
 public enum AccumulatorTier implements StringRepresentable {
@@ -20,11 +20,11 @@ public enum AccumulatorTier implements StringRepresentable {
 
     private final String name;
     @Nullable
-    private final ModConfigSpec.IntValue capacity;
-    private final ModConfigSpec.IntValue transfer;
+    private final ForgeConfigSpec.IntValue capacity;
+    private final ForgeConfigSpec.IntValue transfer;
     private final ChatFormatting color;
 
-    AccumulatorTier(String name, @Nullable ModConfigSpec.IntValue capacity, ModConfigSpec.IntValue transfer, ChatFormatting color) {
+    AccumulatorTier(String name, @Nullable ForgeConfigSpec.IntValue capacity, ForgeConfigSpec.IntValue transfer, ChatFormatting color) {
         this.name = name;
         this.capacity = capacity;
         this.transfer = transfer;

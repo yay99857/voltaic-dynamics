@@ -3,47 +3,37 @@ package com.voltaicdynamics.core;
 import com.voltaicdynamics.VoltaicDynamics;
 import com.voltaicdynamics.core.blockentity.DeferredSaves;
 
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredItem;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
 
-/**
- * Voltaic Core: what every module shares. Materials, data components and the creative tab live here;
- * the shared code lives in the sub-packages (energy storage, side configuration, base menu and screen).
- * If the modules ever ship as separate mods, this package becomes the library they all depend on.
- */
 public final class VoltaicCore {
-    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(VoltaicDynamics.MOD_ID);
+    public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, VoltaicDynamics.MOD_ID);
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, VoltaicDynamics.MOD_ID);
 
     // Ingots
-    public static final DeferredItem<Item> VOLTAIC_INGOT = ITEMS.registerSimpleItem("voltaic_ingot");
-    public static final DeferredItem<Item> GALVANIC_ALLOY = ITEMS.registerSimpleItem("galvanic_alloy");
+    public static final RegistryObject<Item> VOLTAIC_INGOT = ITEMS.register("voltaic_ingot", () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> GALVANIC_ALLOY = ITEMS.register("galvanic_alloy", () -> new Item(new Item.Properties()));
 
     // Dusts (for ore processing, crushing and blending)
-    public static final DeferredItem<Item> VOLTAIC_DUST = ITEMS.registerSimpleItem("voltaic_dust");
-    /** Made by the Pulverizer (in c:dusts/*, so packs can unify them with other mods' dusts); smelt into ingots. */
-    public static final DeferredItem<Item> IRON_DUST = ITEMS.registerSimpleItem("iron_dust");
-    public static final DeferredItem<Item> COPPER_DUST = ITEMS.registerSimpleItem("copper_dust");
-    public static final DeferredItem<Item> GOLD_DUST = ITEMS.registerSimpleItem("gold_dust");
+    public static final RegistryObject<Item> VOLTAIC_DUST = ITEMS.register("voltaic_dust", () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> IRON_DUST = ITEMS.register("iron_dust", () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> COPPER_DUST = ITEMS.register("copper_dust", () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> GOLD_DUST = ITEMS.register("gold_dust", () -> new Item(new Item.Properties()));
 
     // Components
-    public static final DeferredItem<Item> THERMOPILE_CORE = ITEMS.registerSimpleItem("thermopile_core");
+    public static final RegistryObject<Item> THERMOPILE_CORE = ITEMS.register("thermopile_core", () -> new Item(new Item.Properties()));
 
-    /**
-     * One tab for every module. It lists the core materials; each module adds its own blocks and items
-     * from {@code BuildCreativeModeTabContentsEvent}, in the order the modules are registered.
-     */
-    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> VOLTAIC_TAB = CREATIVE_MODE_TABS.register("voltaic_tab",
+    public static final RegistryObject<CreativeModeTab> VOLTAIC_TAB = CREATIVE_MODE_TABS.register("voltaic_tab",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.voltaicdynamics"))
                     .icon(VoltaicCore::tabIcon)
@@ -62,16 +52,11 @@ public final class VoltaicCore {
     }
 
     public static void register(IEventBus modEventBus) {
-        ModDataComponents.COMPONENTS.register(modEventBus);
         ITEMS.register(modEventBus);
         CREATIVE_MODE_TABS.register(modEventBus);
         DeferredSaves.register();
-
-        // 1.2.0 renamed Conductive Alloy so it no longer shares a name or tags with Ender IO.
-        ITEMS.addAlias(VoltaicDynamics.id("conductive_alloy"), VoltaicDynamics.id("galvanic_alloy"));
     }
 
-    /** The Basic Accumulator lives in the power module, so the icon is looked up by id instead of imported. */
     private static ItemStack tabIcon() {
         Item icon = BuiltInRegistries.ITEM.get(VoltaicDynamics.id("basic_accumulator"));
         return new ItemStack(icon == Items.AIR ? VOLTAIC_INGOT.get() : icon);
