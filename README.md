@@ -216,7 +216,7 @@ tools/prepare-pack-server.sh && ./gradlew runPackServer  # dedicated server with
 
 ## 📜 Changelog
 
-### 1.7.2
+### 1.7.3
 - Fixed: Pulverizer gravel recipe conflict (`flint_from_gravel` shadowed `sand_from_gravel`); gravel now reliably crushes into sand.
 - Fixed: processing machines now lock their batch size per operation, reset progress on recipe swap, prevent overstacking unstackable outputs, scale energy input with tier, and clear cached recipes on `/reload`.
 - Fixed: Fluid Generator no longer deletes stacked containers in its input slot, persists its last fuel rate across restarts, and scales output rate with high-rate fuels (same for Combustion Generator).
